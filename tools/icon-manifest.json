@@ -1,6 +1,6 @@
 {
   "sha256": {
-    "app/src/main/res/drawable/ic_launcher.png": "0f87bd0f6cc7c872587a6ee620edf6997951de61b0182629f4c02fd0a4fbef58"
+    "app/src/main/res/drawable/ic_launcher.png": "86655a1e6226a2b7aaf77e6562a28f97488132ab26c6ec197c9695acde62a7da"
   },
-  "version": "0.5.9"
+  "version": "0.5.10"
 }
