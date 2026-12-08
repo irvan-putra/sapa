@@ -18,6 +18,8 @@ Build: `gradle assembleDebug` (JDK 17, Android SDK 34). Debug APK, arm64 only. M
 ## Engine and licence
 Detection uses YOLOv8n-pose (Ultralytics, AGPL-3.0) exported to ONNX (from Hugging Face Xenova/yolov8n-pose) and run with ONNX Runtime (MIT). Because of the YOLOv8 weights this repository is licensed AGPL-3.0 (see LICENSE). Source is public.
 A round result is the most hands seen in a single camera frame during the window, not a count of unique voters.
+Releases are GitHub pre-releases carrying the APK. Updates are manual: install the latest APK over the existing app; there is no in-app updater.
+
 Tests: `PoseMath` (box mapping, raised-hand rule, tile merge) is plain Java and was checked on a JVM; the APK itself has not been run on a device at time of writing.
 
 Round insight uses the official TypeSafe API (docs.typesafe.ai): POST /v1/systemone with Authorization: Bearer <key>, model jev-latest, one Choice and one Noul question. It was tested against a local mock server only, not the live service.
