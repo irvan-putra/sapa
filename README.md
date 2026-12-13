@@ -2,6 +2,8 @@
 
 A small helper for an event moderator.
 
+The roadmap is the [Roadmap ideas](#roadmap-ideas): one line per item, each pointing at its issue.
+
 Features
 - People counter: counts people the camera can see (on-device MediaPipe pose model, Lite or Full).
 - Hands-up counter: a raised hand is a wrist clearly above the nose.
