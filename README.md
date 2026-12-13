@@ -44,7 +44,7 @@ v0.5.5: DIAGNOSTIC build, not a proven fix. The API-key entry field moved from t
 
 ## Roadmap ideas
 
-- **Live-round pill (idea).** While the camera is counting or a question round is open during an event, show an Android 16 Live Update (promoted ongoing notification): the live people and raised-hand counts as the status-bar chip, with one action that jumps back into the round. It shows only while counting is actually running and clears when you stop it; it never nags about a past event. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built.
+- **Live-round pill (idea).** While the camera is counting or a question round is open during an event, show an Android 16 Live Update (promoted ongoing notification): the live people and raised-hand counts as the status-bar chip, with one action that jumps back into the round. It shows only while counting is actually running and clears when you stop it; it never nags about a past event. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built. Tracked as issue #1.
 
 ---
 
