@@ -2,8 +2,6 @@
 
 A small helper for an event moderator.
 
-The roadmap is the [Roadmap ideas](#roadmap-ideas): one line per item, each pointing at its issue.
-
 Features
 - People counter: counts people the camera can see (on-device MediaPipe pose model, Lite or Full).
 - Hands-up counter: a raised hand is a wrist clearly above the nose.
@@ -16,6 +14,8 @@ Privacy: counting, hands and the random pick run on the phone. Camera pictures a
 Limits: people who are hidden, tiny, far away or in the dark are missed; a packed room will undercount. Wide-room scan splits the picture into tiles to see farther people but updates more slowly.
 
 Build: `gradle assembleDebug` (JDK 17, Android SDK 34). Debug APK, arm64 only. Models: Google MediaPipe pose_landmarker lite/full (Apache-2.0).
+
+The roadmap is the [Roadmap ideas](#roadmap-ideas): one line per item, each pointing at its issue.
 
 ## Engine and licence
 Detection uses YOLOv8n-pose (Ultralytics, AGPL-3.0) exported to ONNX (from Hugging Face Xenova/yolov8n-pose) and run with ONNX Runtime (MIT). Because of the YOLOv8 weights this repository is licensed AGPL-3.0 (see LICENSE). Source is public.
