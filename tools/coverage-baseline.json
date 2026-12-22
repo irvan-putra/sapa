@@ -1,0 +1,49 @@
+{
+ "totals": {
+  "instructions": 882,
+  "branches": 90,
+  "functions": 11,
+  "lines": 63
+ },
+ "files": {
+  "instructions": {
+   "com/vanipy/sapa/JevClient.java": 0,
+   "com/vanipy/sapa/JevImage.java": 0,
+   "com/vanipy/sapa/KeyVault.java": 0,
+   "com/vanipy/sapa/MainActivity.java": 0,
+   "com/vanipy/sapa/OverlayView.java": 0,
+   "com/vanipy/sapa/Person.java": 3,
+   "com/vanipy/sapa/PoseCounter.java": 0,
+   "com/vanipy/sapa/PoseMath.java": 879
+  },
+  "branches": {
+   "com/vanipy/sapa/JevClient.java": 0,
+   "com/vanipy/sapa/JevImage.java": 0,
+   "com/vanipy/sapa/KeyVault.java": 0,
+   "com/vanipy/sapa/MainActivity.java": 0,
+   "com/vanipy/sapa/OverlayView.java": 0,
+   "com/vanipy/sapa/PoseCounter.java": 0,
+   "com/vanipy/sapa/PoseMath.java": 90
+  },
+  "functions": {
+   "com/vanipy/sapa/JevClient.java": 0,
+   "com/vanipy/sapa/JevImage.java": 0,
+   "com/vanipy/sapa/KeyVault.java": 0,
+   "com/vanipy/sapa/MainActivity.java": 0,
+   "com/vanipy/sapa/OverlayView.java": 0,
+   "com/vanipy/sapa/Person.java": 1,
+   "com/vanipy/sapa/PoseCounter.java": 0,
+   "com/vanipy/sapa/PoseMath.java": 10
+  },
+  "lines": {
+   "com/vanipy/sapa/JevClient.java": 0,
+   "com/vanipy/sapa/JevImage.java": 0,
+   "com/vanipy/sapa/KeyVault.java": 0,
+   "com/vanipy/sapa/MainActivity.java": 0,
+   "com/vanipy/sapa/OverlayView.java": 0,
+   "com/vanipy/sapa/Person.java": 1,
+   "com/vanipy/sapa/PoseCounter.java": 0,
+   "com/vanipy/sapa/PoseMath.java": 62
+  }
+ }
+}
