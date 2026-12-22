@@ -99,6 +99,18 @@ public class MainActivityTest {
                 text.contains("source: manual numbers (people 1, hands 0)"));
     }
 
+    @Test public void theFirstCorrectionIsLostBecauseTheCheckboxListenerCopiesTheCameraCount() {
+        NoCamera a = launch();
+        View root = a.getWindow().getDecorView();
+        Button plus = buttons(root, "+").get(0);
+        plus.performClick();   // manualP becomes 1, then setChecked(true) fires the listener: manualP = people (0)
+        assertTrue("after one tap the manual count is still the camera count: " + allText(root),
+                allText(root).contains("source: manual numbers (people 0, hands 0)"));
+        plus.performClick();   // the checkbox is already ticked, so the listener does not fire
+        assertTrue("after two taps it is one: " + allText(root),
+                allText(root).contains("source: manual numbers (people 1, hands 0)"));
+    }
+
     @Test public void theCountNeverGoesBelowZero() {
         NoCamera a = launch();
         List<Button> minus = buttons(a.getWindow().getDecorView(), "-");
