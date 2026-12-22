@@ -52,6 +52,14 @@ public class MainActivity extends AppCompatActivity {
     private final List<JevClient.Round> rounds = new ArrayList<>();
     private CheckBox cbSendJev; private CheckBox cbJev; private TextView tvJev, tvPhoto, tvCompare; private KeyVault vault;
 
+    /**
+     * Makes the pose counter. A unit test replaces this: the counter opens an ONNX session, and the
+     * runtime's native library is not on a JVM's library path.
+     */
+    protected PoseCounter makeCounter(String model) throws Exception {
+        return new PoseCounter(this, model);
+    }
+
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private TextView label(String t, int sp, boolean bold) {
         TextView v = new TextView(this); v.setText(t); v.setTextSize(sp); v.setTextColor(0xFF251F21);
@@ -253,7 +261,7 @@ public class MainActivity extends AppCompatActivity {
         worker.execute(() -> {
             String yolo;
             try {
-                if (counter == null) { counter = new PoseCounter(this, "yolov8n-pose.onnx"); counterModel = "yolov8n-pose.onnx"; runOnUiThread(this::updateModels); }
+                if (counter == null) { counter = makeCounter("yolov8n-pose.onnx"); counterModel = "yolov8n-pose.onnx"; runOnUiThread(this::updateModels); }
                 List<Person> ps = counter.count(out, false);
                 int h = 0; for (Person p : ps) if (p.raised) h++;
                 cmpYoloPeople = ps.size(); cmpYoloHands = h;
@@ -324,7 +332,7 @@ public class MainActivity extends AppCompatActivity {
         status("Loading model...");
         worker.execute(() -> {
             try {
-                if (counter == null || !counterModel.equals(model)) { if (counter != null) counter.close(); counter = new PoseCounter(this, model); counterModel = model; }
+                if (counter == null || !counterModel.equals(model)) { if (counter != null) counter.close(); counter = makeCounter(model); counterModel = model; }
             } catch (Throwable t) { status("Model failed: " + t.getMessage() + ". Manual mode still works."); runOnUiThread(() -> btnCam.setEnabled(true)); return; }
             runOnUiThread(() -> { updateModels(); bindCamera(); });
         });
