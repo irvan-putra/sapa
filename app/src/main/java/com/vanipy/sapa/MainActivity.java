@@ -429,6 +429,11 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> { tvJev.setText(o); if (!isTest) { log.add("   " + o); showLog(); } });
         }).start();
     }
+    // Test hooks: the same methods the buttons and the dialog call, reachable without a UI event.
+    void saveKeyForTest(String k) { saveKey(k); }
+    void insightForTest(String q, int h, int p) { insight(q, h, p, false, false); }
+    void logForTest(String q, int h, int p) { log.add(logLine(q, h, p)); showLog(); }
+
     private void sendTest() {
         if (!vault.has()) { tvJev.setText("Save a key first."); return; }
         insight("Test question", 7, 20, true, true);
