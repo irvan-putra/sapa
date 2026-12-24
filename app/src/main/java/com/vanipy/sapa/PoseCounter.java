@@ -17,43 +17,20 @@ import java.util.Map;
  * On-device people + pose detection with YOLOv8n-pose (Ultralytics, AGPL-3.0) through ONNX Runtime.
  * Frames stay in memory; nothing is saved or sent. Output is boxes and keypoints only: no identity.
  */
-class PoseCounter {
+final class PoseCounter {
     private static final int S = PoseMath.S;
-    private final OrtEnvironment env = environment();
+    private final OrtEnvironment env = OrtEnvironment.getEnvironment();
     private final OrtSession session;
 
     PoseCounter(Context ctx, String asset) throws Exception {
-        session = openSession(ctx, asset);
-    }
-
-    /**
-     * The ONNX Runtime environment. Its native library is not on a JVM's library path, so a unit
-     * test replaces this; the app gets the real environment.
-     */
-    protected OrtEnvironment environment() { return OrtEnvironment.getEnvironment(); }
-
-    /** Opens the model session. A unit test replaces this, because it has no native runtime. */
-    protected OrtSession openSession(Context ctx, String asset) throws Exception {
         byte[] model;
         try (InputStream in = ctx.getAssets().open(asset)) { model = in.readAllBytes(); }
         OrtSession.SessionOptions o = new OrtSession.SessionOptions();
         o.setIntraOpNumThreads(4);
-        return env.createSession(model, o);
+        session = env.createSession(model, o);
     }
 
-    /**
-     * The one call into ONNX Runtime: the packed tensor in, the first output out. The default is the
-     * real call with the same tensor and result lifetimes; a test supplies a synthetic output.
-     */
-    protected float[][] runSession(float[] in) throws Exception {
-        Map<String, OnnxTensor> inputs = new HashMap<>();
-        try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(in), new long[]{1, 3, S, S})) {
-            inputs.put(session.getInputNames().iterator().next(), t);
-            try (OrtSession.Result res = session.run(inputs)) { return ((float[][][]) res.get(0).getValue())[0]; }
-        }
-    }
-
-    void close() { try { if (session != null) session.close(); } catch (Exception ignored) { } }
+    void close() { try { session.close(); } catch (Exception ignored) { } }
 
     /** One inference on a bitmap; returns people in that bitmap's normalized coordinates. */
     private List<PoseMath.Det> infer(Bitmap bmp) throws Exception {
@@ -70,7 +47,12 @@ class PoseCounter {
             in[S * S + y * S + x] = ((p >> 8) & 255) / 255f;
             in[2 * S * S + y * S + x] = (p & 255) / 255f;
         }
-        float[][] raw = runSession(in);
+        float[][] raw;
+        Map<String, OnnxTensor> inputs = new HashMap<>();
+        try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(in), new long[]{1, 3, S, S})) {
+            inputs.put(session.getInputNames().iterator().next(), t);
+            try (OrtSession.Result res = session.run(inputs)) { raw = ((float[][][]) res.get(0).getValue())[0]; }
+        }
         return PoseMath.decode(raw, nw, nh);
     }
 
