@@ -61,8 +61,6 @@ final class JevClient {
     }
 
     /** Runs on a background thread. Returns a one-line human summary or throws with a safe message. */
-    static String ask(String apiKey, Round now, List<Round> before) throws Exception { return ask(URL, apiKey, now, before); }
-
     static String ask(String endpoint, String apiKey, Round now, List<Round> before) throws Exception {
         byte[] payload = buildRequest(now, before).toString().getBytes(StandardCharsets.UTF_8);
         HttpURLConnection c = (HttpURLConnection) new java.net.URL(endpoint).openConnection();

@@ -60,7 +60,7 @@ final class JevImage {
     /** Jev's estimate. people/hands = -1 when Jev said unclear; MAX_N+1 means "more than MAX_N". */
     static final class Result { int people, hands; double pPeople, pHands; }
 
-    static Result ask(String apiKey, byte[] jpeg) throws Exception { return ask(JevClient.URL, apiKey, buildRequest(jpeg)); }
+    static Result ask(String endpoint, String apiKey, byte[] jpeg) throws Exception { return ask(endpoint, apiKey, buildRequest(jpeg)); }
 
     static Result ask(String endpoint, String apiKey, JSONObject body) throws Exception {
         byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
