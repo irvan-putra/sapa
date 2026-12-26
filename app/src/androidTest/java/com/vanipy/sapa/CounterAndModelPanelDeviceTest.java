@@ -20,32 +20,30 @@ import org.junit.runner.RunWith;
  *
  * It also lets the real screen open once, which is where the model panel reads the asset's size and
  * the runtime's version - the two lookups a JVM can only ever see fail.
+ *
+ * The screen is taken out of the scenario and the factory is called from the test method itself,
+ * which declares the exception: a catch inside the scenario's lambda would be a line no passing run
+ * can reach, and this file is measured too.
  */
 @RunWith(AndroidJUnit4.class)
 public class CounterAndModelPanelDeviceTest {
 
     @Test public void theAppBuildsItsOwnCounterAndCountsASyntheticFrame() throws Exception {
-        final PoseCounter[] made = new PoseCounter[1];
-        final Throwable[] failure = new Throwable[1];
+        final MainActivity[] screen = new MainActivity[1];
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            scenario.onActivity(activity -> {
-                try {
-                    made[0] = activity.makeCounter("yolov8n-pose.onnx");
-                } catch (Throwable t) {
-                    failure[0] = t;
-                }
-            });
-        }
-        assertNull("the app's own counter factory must not throw: " + failure[0], failure[0]);
-        assertNotNull("and it must give back a counter", made[0]);
+            scenario.onActivity(activity -> screen[0] = activity);
+            assertNotNull("the screen opens", screen[0]);
 
-        Bitmap frame = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888);
-        frame.eraseColor(Color.GRAY);
-        try {
-            List<Person> people = made[0].count(frame, false);
-            assertNotNull("a frame of plain grey gives a list, even if it is empty", people);
-        } finally {
-            made[0].close();
+            PoseCounter counter = screen[0].makeCounter(MainActivity.MODEL);
+            assertNotNull("the app's own factory gives back a counter", counter);
+            try {
+                Bitmap frame = Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888);
+                frame.eraseColor(Color.GRAY);
+                List<Person> people = counter.count(frame, false);
+                assertNotNull("a frame of plain grey gives a list, even if it is empty", people);
+            } finally {
+                counter.close();
+            }
         }
     }
 }
