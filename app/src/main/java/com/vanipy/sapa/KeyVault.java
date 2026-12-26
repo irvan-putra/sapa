@@ -11,14 +11,8 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/**
- * Stores the user's API key encrypted with an Android Keystore key, in app-private storage.
- *
- * Not final: MainActivity makes one through makeVault(), and a unit test replaces it with one that
- * keeps a key in memory, because the Keystore is not on a JVM. The real encryption is measured by the
- * instrumented run.
- */
-class KeyVault {
+/** Stores the user's API key encrypted with an Android Keystore key, in app-private storage. */
+final class KeyVault {
     private static final String ALIAS = "audience_moderator_key_v1", PREF = "vault", FIELD = "k";
     private final SharedPreferences sp;
     KeyVault(Context c) { sp = c.getSharedPreferences(PREF, Context.MODE_PRIVATE); }

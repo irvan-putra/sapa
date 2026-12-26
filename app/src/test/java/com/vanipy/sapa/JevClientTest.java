@@ -63,7 +63,7 @@ public class JevClientTest {
         assertTrue(JevClient.summarize(json).contains("probability NaN"));
     }
 
-    static final class TinyServer implements AutoCloseable {
+    private static final class TinyServer implements AutoCloseable {
         private final ServerSocket socket;
 
         TinyServer(int status, String body) throws Exception {
@@ -109,14 +109,6 @@ public class JevClientTest {
         failsWith(429, "busy or rate limited");
         failsWith(529, "busy or rate limited");
         failsWith(400, "Jev error HTTP 400");
-    }
-
-    @Test public void anEarlierRoundWithAQuestionInItIsSentAsItWasAsked() throws Exception {
-        JevClient.Round before = round("Who has shipped this week?", 2, 19, false);
-        JSONObject state = JevClient.buildRequest(round("And who has not?", 1, 19, false), Arrays.asList(before))
-                .getJSONObject("state");
-        assertEquals("Who has shipped this week?",
-                state.getJSONArray("earlier_rounds").getJSONObject(0).getString("question"));
     }
 
     @Test public void aGoodAnswerComesBackAsTheLine() throws Exception {

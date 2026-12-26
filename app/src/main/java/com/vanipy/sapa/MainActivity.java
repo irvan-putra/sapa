@@ -66,13 +66,6 @@ public class MainActivity extends AppCompatActivity {
      */
     protected String jevEndpoint() { return JevClient.URL; }
 
-    /**
-     * The key vault. A unit test overrides this with one that keeps a key in memory: the Android
-     * Keystore does not exist on a JVM, so the real vault cannot hold anything there. The device test
-     * covers the real encryption, so this seam adds a second reading, not a replacement.
-     */
-    protected KeyVault makeVault() { return new KeyVault(this); }
-
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private TextView label(String t, int sp, boolean bold) {
         TextView v = new TextView(this); v.setText(t); v.setTextSize(sp); v.setTextColor(0xFF251F21);
@@ -166,7 +159,7 @@ public class MainActivity extends AppCompatActivity {
 
         root.addView(label("Round insight (optional, uses Jev online)", 15, true));
         root.addView(label("Off by default. When switched on, after each round ONLY the question text and the hand/people counts are sent to TypeSafe's Jev model (api.typesafe.ai). No pictures are sent by this option. You need your own TypeSafe API key. Everything else works without it.", 12, false));
-        vault = makeVault();
+        vault = new KeyVault(this);
         cbJev = new CheckBox(this); cbJev.setText("Send round numbers to Jev for an insight"); root.addView(cbJev); cbJev.setOnCheckedChangeListener((c, on) -> updateModels());
         LinearLayout jr = row();
         jr.addView(btn("Key settings (opens a private box)", 0xFF73A89A, v -> keyDialog()));
@@ -314,20 +307,10 @@ public class MainActivity extends AppCompatActivity {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM); return; }
         startCamera();
     }
-    /**
-     * Answers the camera's request only, and looks the camera permission up by name in the answer:
-     * an answer to some other request is not this screen's business, and a grant for a different
-     * permission is not a camera grant.
-     */
-    @Override public void onRequestPermissionsResult(int rc, String[] permissions, int[] granted) {
-        super.onRequestPermissionsResult(rc, permissions, granted);
-        if (rc != REQ_CAM) return;
-        for (int i = 0; i < permissions.length; i++) {
-            if (!Manifest.permission.CAMERA.equals(permissions[i])) continue;
-            if (i < granted.length && granted[i] == PackageManager.PERMISSION_GRANTED) { startCamera(); return; }
-            break;
-        }
-        status("Camera permission denied. Manual +/- and the number picker still work.");
+    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+        super.onRequestPermissionsResult(rc, p, g);
+        if (rc == REQ_CAM && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) startCamera();
+        else status("Camera permission denied. Manual +/- and the number picker still work.");
     }
     private void startCamera() {
         btnCam.setEnabled(false);
