@@ -50,7 +50,23 @@ jobs:
         if: always()
         run: |
           find . -name '*.exec' -printf '%p %s\n' | sort
-          for e in $(find . -name '*.exec'); do echo "== $e"; python3 tools/exec-counters.py "$e"; done
+          # JaCoCo's own reader, not a home-grown one: it is the only thing that can say
+          # which classes the execution file holds, and whether any of them are this app's.
+          curl -sL -o /tmp/jacococli.jar https://repo1.maven.org/maven2/org/jacoco/org.jacoco.cli/0.8.12/org.jacoco.cli-0.8.12-nodeps.jar
+          for e in $(find . -name '*.exec'); do
+            echo "== $e"
+            java -jar /tmp/jacococli.jar execinfo "$e" > /tmp/execinfo.txt || true
+            echo "classes $(grep -cE '^[0-9a-f]{16} ' /tmp/execinfo.txt)"
+            echo "app classes $(grep -cE '^[0-9a-f]{16} .*com/vanipy/sapa/[A-Za-z]+$' /tmp/execinfo.txt)"
+            grep -E '^[0-9a-f]{16} .*com/vanipy/sapa/' /tmp/execinfo.txt | head -5
+          done
+          echo "== the offline runtime's own configuration"
+          for f in $(find app/build -name 'jacoco-agent.properties' 2>/dev/null); do
+            echo "-- $f"
+            cat "$f"
+            echo "-- is it on the unit test runtime classpath?"
+            grep -rl "jacoco-agent.properties" app/build/intermediates 2>/dev/null | head -3
+          done
           echo "== which copy of the app's classes is instrumented, and does the test JVM carry an agent?"
           for f in $(find app/build/intermediates -name 'PoseCounter.class' -o -name 'JevClient.class' | sort); do
             printf '%s jacoco-marker-lines=%s\n' "$f" "$(grep -c 'jacocoData' "$f" || true)"
