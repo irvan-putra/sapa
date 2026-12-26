@@ -90,6 +90,17 @@ def main():
     unit = read(args.unit, "unit-test")
     device = read(args.device, "device")
 
+    # An empty report is the failure mode this merge exists to catch: with coverage switched on for
+    # the debug build, a plain unit-test task produced a report where every line was missed, and the
+    # job stayed green because an empty report is not an error. Refuse it here instead.
+    for label, root in (("unit-test", unit), ("device", device)):
+        covered = sum(int(c.get("covered")) for c in root.findall("counter") if c.get("type") == "LINE")
+        if covered == 0:
+            sys.exit(
+                f"merge-coverage: the {label} report records no covered line at all, so that run "
+                "measured nothing; refusing to gate on it"
+            )
+
     merged = ET.Element("report", {"name": "sapa merged (unit tests + device)"})
     merge_packages(merged, unit)
     merge_packages(merged, device)

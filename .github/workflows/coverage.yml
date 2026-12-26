@@ -39,13 +39,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.6"
-      - name: Unit tests and the JaCoCo report
-        run: gradle --no-daemon :app:testDebugUnitTest :app:jacocoTestReport
+      # The coverage-enabled variant of the unit-test task, not testDebugUnitTest plus the
+      # repository's own jacocoTestReport: with coverage on the debug build, the plain test task no
+      # longer writes the execution data that report reads, so it produced a report with every line
+      # missed (run 51948065187: 0 of 605 lines covered). This task runs the tests with the agent and
+      # writes the report from that same run.
+      - name: Unit tests with coverage
+        run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
       - name: Upload the unit-test report
         uses: actions/upload-artifact@v4
         with:
           name: coverage-unit
-          path: app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+          path: app/build/reports/coverage/test/debug/report.xml
           if-no-files-found: error
           retention-days: 7
 
