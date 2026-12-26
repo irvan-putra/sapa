@@ -112,7 +112,7 @@ jobs:
       - name: Merge the two reports
         run: |
           python3 tools/merge-coverage.py \
-            --unit unit-coverage/jacocoTestReport.xml \
+            --unit unit-coverage/report.xml \
             --device device-coverage/report.xml \
             --out build/coverage-merged.xml
       - name: Coverage gate
