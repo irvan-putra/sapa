@@ -44,8 +44,13 @@ jobs:
       # longer writes the execution data that report reads, so it produced a report with every line
       # missed (run 51948065187: 0 of 605 lines covered). This task runs the tests with the agent and
       # writes the report from that same run.
+      # The tests, then the report, then the gate, each judging what it found: the report used to
+      # ride in the same Gradle invocation as the tests, so a red suite produced none.
       - name: Unit tests with coverage
-        run: gradle --no-daemon :app:createDebugUnitTestCoverageReport :app:jacocoTestReport
+        run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
+      - name: The JaCoCo report, whatever the tests did
+        if: always()
+        run: gradle --no-daemon :app:jacocoTestReport
       - name: Where the execution data landed, and what each report says
         if: always()
         run: |
@@ -180,6 +185,7 @@ jobs:
             --device device-coverage/report.xml \
             --out build/coverage-merged.xml
       - name: Coverage gate
+        if: always()
         run: python3 tools/coverage-gate.py --report build/coverage-merged.xml
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own
