@@ -50,6 +50,7 @@ jobs:
         if: always()
         run: |
           find . -name '*.exec' -printf '%p %s\n' | sort
+          for e in $(find . -name '*.exec'); do echo "== $e"; python3 tools/exec-counters.py "$e"; done
           gradle --no-daemon :app:jacocoTestReport || true
           for f in app/build/reports/coverage/test/debug/report.xml app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml; do
             [ -f "$f" ] || continue
@@ -60,7 +61,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-unit
-          path: app/build/reports/coverage/test/debug/report.xml
+          path: |
+            app/build/reports/coverage/test/debug/report.xml
+            app/build/outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec
           if-no-files-found: error
           retention-days: 7
 
