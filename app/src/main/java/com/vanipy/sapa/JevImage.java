@@ -1,8 +1,6 @@
 package com.vanipy.sapa;
 
 import org.json.JSONObject;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +21,10 @@ final class JevImage {
         if (longest > MAX_SIDE) k = (double) MAX_SIDE / longest;
         if (shortest * k < MIN_SIDE) k = (double) MIN_SIDE / shortest;
         int nw = (int) Math.round(w * k), nh = (int) Math.round(h * k);
-        if (Math.max(nw, nh) > MAX_SIDE || Math.min(nw, nh) < MIN_SIDE) return null;
+        // Only the longest side can still be wrong: k is either 1 (both sides already fit), the
+        // longest side's limit, or the shortest side's, and the last of those leaves the short side
+        // at exactly MIN_SIDE. A shape that cannot hold both comes back over MAX_SIDE here.
+        if (Math.max(nw, nh) > MAX_SIDE) return null;
         return new int[] { nw, nh };
     }
 
@@ -71,15 +72,14 @@ final class JevImage {
         c.setRequestProperty("TypeSafe-Danger-Zone-Images", "true");
         try (OutputStream os = c.getOutputStream()) { os.write(payload); }
         int code = c.getResponseCode();
-        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-        String text = "";
-        if (in != null) { ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0) bo.write(b, 0, n); text = bo.toString("UTF-8"); }
         if (code == 401 || code == 403) throw new Exception("Jev rejected the key (HTTP " + code + ").");
         if (code == 429 || code == 529) throw new Exception("Jev is busy or rate limited (HTTP " + code + "). Try again shortly.");
         if (code == 400) throw new Exception("Jev refused the photo request (HTTP 400). Images are experimental; try a different photo.");
         if (code == 413) throw new Exception("Photo too large for Jev (HTTP 413).");
         if (code >= 400) throw new Exception("Jev error HTTP " + code + ".");
-        return summarize(text);
+        // Read only when there is an answer to read: a refusal is reported by its code above, and
+        // an error stream is the one that can be absent.
+        return summarize(new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
     }
 
     private static int parseN(String choice) {
