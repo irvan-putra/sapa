@@ -41,12 +41,30 @@ def sourcefile(name, lines):
     return f'<sourcefile name="{name}">{body}{counters}</sourcefile>'
 
 
-def report(files):
+def klass(name, sourcefile_name, methods):
+    """A class element with its methods, as JaCoCo writes them: a method is one function."""
+    body = ""
+    for method, covered in methods:
+        body += (f'<method name="{method}" desc="()V" line="1">'
+                 + COUNTER.format(type="INSTRUCTION", missed=0 if covered else 4, covered=4 if covered else 0)
+                 + COUNTER.format(type="METHOD", missed=0 if covered else 1, covered=1 if covered else 0)
+                 + "</method>")
+    ran = sum(1 for _, covered in methods if covered)
+    counters = (COUNTER.format(type="INSTRUCTION", missed=4 * (len(methods) - ran), covered=4 * ran)
+                + COUNTER.format(type="METHOD", missed=len(methods) - ran, covered=ran)
+                + COUNTER.format(type="CLASS", missed=0 if ran else 1, covered=1 if ran else 0))
+    return (f'<class name="com/example/{name}" sourcefilename="{sourcefile_name}">'
+            + body + counters + "</class>")
+
+
+def report(files, classes=None):
     """A report shaped like JaCoCo's: packages of sourcefiles, and the totals summed on the report."""
     packages = ""
     totals = {"INSTRUCTION": [0, 0], "BRANCH": [0, 0], "LINE": [0, 0]}
+    classes = classes or {}
     for pkg, sourcefiles in files.items():
-        packages += f'<package name="{pkg}">' + "".join(sourcefiles) + "</package>"
+        packages += (f'<package name="{pkg}">' + "".join(sourcefiles)
+                     + "".join(classes.get(pkg, [])) + "</package>")
         for sf in sourcefiles:
             for c in ET.fromstring(sf).findall("counter"):
                 if c.get("type") in totals:
@@ -113,6 +131,24 @@ class MergeCoverage(unittest.TestCase):
                                          sourcefile("Bar.java", [line(1, 0, 2), line(2, 3, 0)])]})
         files = {sf.get("name"): self.counters(sf) for sf in self.merge(unit, device).findall(".//sourcefile")}
         self.assertEqual((1, 1), files["Bar.java"]["LINE"], "the file only the device run measured is kept as it was")
+
+    def test_a_function_each_run_missed_the_other_ran_is_covered(self):
+        """The counter factory: unit tests override it, the device test calls it. One function, covered."""
+        lines = [line(1, 0, 3)]
+        unit = report({"com/example": [sourcefile("Foo.java", lines)]},
+                      classes={"com/example": [klass("Foo", "Foo.java", [("onlyUnit", True), ("onlyDevice", False)])]})
+        device = report({"com/example": [sourcefile("Foo.java", lines)]},
+                        classes={"com/example": [klass("Foo", "Foo.java", [("onlyUnit", False), ("onlyDevice", True)])]})
+        sf = self.merge(unit, device).find(".//sourcefile")
+        self.assertEqual((0, 2), self.counters(sf)["METHOD"],
+                         "each function is covered once, by the run that ran it")
+
+    def test_a_function_neither_run_ran_is_still_missed(self):
+        lines = [line(1, 0, 3)]
+        one = report({"com/example": [sourcefile("Foo.java", lines)]},
+                     classes={"com/example": [klass("Foo", "Foo.java", [("ran", True), ("never", False)])]})
+        sf = self.merge(one, one).find(".//sourcefile")
+        self.assertEqual((1, 1), self.counters(sf)["METHOD"], "a method no run reached stays missed")
 
     def test_a_report_with_nothing_covered_is_refused(self):
         empty = report({"com/example": [sourcefile("Foo.java", [line(1, 4, 0)])]})

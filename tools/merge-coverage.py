@@ -88,6 +88,18 @@ def merge_files(into, source):
     union_counters(into, source)
 
 
+def merge_class(into, source):
+    """One class measured by both runs: its methods by name and descriptor, then its own counters."""
+    methods = {m.get("name") + m.get("desc"): m for m in into.findall("method")}
+    for m in source.findall("method"):
+        key = m.get("name") + m.get("desc")
+        if key in methods:
+            union_counters(methods[key], m)
+        else:
+            into.append(ET.fromstring(ET.tostring(m)))
+    union_counters(into, source)
+
+
 def merge_packages(into, source):
     packages = {p.get("name"): p for p in into.findall("package")}
     for pkg in source.findall("package"):
@@ -100,6 +112,12 @@ def merge_packages(into, source):
                 merge_files(files[sf.get("name")], sf)
             else:
                 packages[name].append(ET.fromstring(ET.tostring(sf)))
+        classes = {c.get("name"): c for c in packages[name].findall("class")}
+        for cls in pkg.findall("class"):
+            if cls.get("name") in classes:
+                merge_class(classes[cls.get("name")], cls)
+            else:
+                packages[name].append(ET.fromstring(ET.tostring(cls)))
         union_counters(packages[name], pkg)
 
 
@@ -155,6 +173,43 @@ def sum_children(element, children):
             set_counter(element, kind, missed, covered)
 
 
+def rebuild_class(cls):
+    """A class counted from its methods: a method is one function, covered when any of it ran."""
+    for kind in ("INSTRUCTION", "BRANCH", "LINE", "COMPLEXITY"):
+        missed = covered = 0
+        for m in cls.findall("method"):
+            for c in m.findall("counter"):
+                if c.get("type") == kind:
+                    missed += int(c.get("missed"))
+                    covered += int(c.get("covered"))
+        set_counter(cls, kind, missed, covered)
+    ran = sum(1 for m in cls.findall("method") if int(counter(m, "INSTRUCTION").get("covered")) > 0)
+    set_counter(cls, "METHOD", len(cls.findall("method")) - ran, ran)
+    set_counter(cls, "CLASS", 0 if ran else 1, 1 if ran else 0)
+
+
+def rebuild_functions(sf, classes):
+    """A file's functions from the methods its classes hold.
+
+    The two runs reach different methods: the unit tests replace the counter factory, the device test
+    calls it. Unioning the file's function totals with a larger-covered/smaller-missed rule let one
+    run's miss stand even when the other run measured that very method, so the count never cleared.
+    """
+    mine = [c for c in classes if c.get("sourcefilename") == sf.get("name")]
+    if not mine:
+        return
+    missed = covered = 0
+    for cls in mine:
+        for m in cls.findall("method"):
+            if int(counter(m, "INSTRUCTION").get("covered")) > 0:
+                covered += 1
+            else:
+                missed += 1
+    set_counter(sf, "METHOD", missed, covered)
+    classes_ran = sum(1 for c in mine if int(counter(c, "INSTRUCTION").get("covered")) > 0)
+    set_counter(sf, "CLASS", len(mine) - classes_ran, classes_ran)
+
+
 def recount(root):
     """Rebuild every counter bottom-up: each file from its lines, each package from its files.
 
@@ -163,8 +218,11 @@ def recount(root):
     instructions and branches are the union of what the two runs saw.
     """
     for pkg in root.findall("package"):
+        for cls in pkg.findall("class"):
+            rebuild_class(cls)
         for sf in pkg.findall("sourcefile"):
             rebuild_from_lines(sf)
+            rebuild_functions(sf, pkg.findall("class"))
         sum_children(pkg, pkg.findall("sourcefile"))
     for existing in root.findall("counter"):
         root.remove(existing)
