@@ -51,6 +51,11 @@ jobs:
         run: |
           find . -name '*.exec' -printf '%p %s\n' | sort
           for e in $(find . -name '*.exec'); do echo "== $e"; python3 tools/exec-counters.py "$e"; done
+          echo "== which copy of the app's classes is instrumented, and does the test JVM carry an agent?"
+          for f in $(find app/build/intermediates -name 'PoseCounter.class' -o -name 'JevClient.class' | sort); do
+            printf '%s jacoco-marker-lines=%s\n' "$f" "$(grep -c 'jacocoData' "$f" || true)"
+          done
+          gradle --no-daemon :app:testDebugUnitTest --info 2>&1 | grep -m3 -E "javaagent|jacoco-agent" || echo "no javaagent line in the test task's info log"
           echo "== is the app's bytecode instrumented for offline coverage?"
           python3 - <<'INNER'
           import glob, zipfile, os
