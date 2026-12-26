@@ -104,6 +104,43 @@ def read_report(path):
     return totals, product, skipped, native, files
 
 
+def uncovered_lines(path):
+    """The line numbers this repository's own files leave unexecuted, per file.
+
+    A failing gate that only says "163 lines" leaves the reader to find them. The report already
+    carries them, so the failure names them, file by file, as ranges.
+    """
+    root = ET.parse(path).getroot()
+    out = {}
+    for pkg in root.iter("package"):
+        pkg_name = pkg.get("name", "")
+        for sf in pkg.iter("sourcefile"):
+            name = sf.get("name", "")
+            if not own_source(pkg_name, name) or native_only(pkg_name, name):
+                continue
+            missed = sorted(
+                int(el.get("nr"))
+                for el in sf.iter("line")
+                if int(el.get("mi") or 0) > 0
+            )
+            if missed:
+                out[pkg_name + "/" + name] = missed
+    return out
+
+
+def as_ranges(numbers):
+    ranges = []
+    start = previous = numbers[0]
+    for n in numbers[1:]:
+        if n == previous + 1:
+            previous = n
+            continue
+        ranges.append(str(start) if start == previous else f"{start}-{previous}")
+        start = previous = n
+    ranges.append(str(start) if start == previous else f"{start}-{previous}")
+    return ", ".join(ranges)
+
+
 def line(label, counts):
     missed, covered = counts[label]
     total = missed + covered
@@ -152,6 +189,9 @@ def main():
             "Both figures are required at 100 - every file this repository writes, tests included, "
             "and the product on its own: write the test, or delete the code a test cannot reach."
         )
+        print("lines no test reaches:")
+        for name, numbers in sorted(uncovered_lines(args.report).items()):
+            print(f"  {name}: {as_ranges(numbers)}")
         return 1
     print("coverage gate ok: every measure is fully covered, in both figures")
     return 0
