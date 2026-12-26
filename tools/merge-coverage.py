@@ -4,8 +4,21 @@
 sapa's gate counts every line the repository writes, and two of the places it writes code cannot be
 measured in the same run: the JVM tests reach the counting logic and the Android framework through
 Robolectric, while the three ONNX Runtime calls and the key vault only run on a device. Each run
-produces its own JaCoCo XML. This adds them together, file by file and line by line, so the gate
-reads one report in which every line is measured where it can be measured.
+produces its own JaCoCo XML. This merges them, file by file and line by line, so the gate reads one
+report in which every line is measured where it can be measured.
+
+Union, not addition
+-------------------
+Both runs instrument the same bytecode, so a line is covered when *either* run covered it: the two
+reports are two measurements of one thing, not two things. Summing them instead - which this script
+used to do for the per-sourcefile counters - counts a line covered by one run and missed by the other
+as one covered *and* one missed, so a file that the unit tests measure completely and the device run
+never touches still fails the gate. The report-level counters were rebuilt from the line elements and
+so were already a union, which is why the two figures disagreed. Every counter here is now the union:
+per line the covered count is the larger of the two and the missed count the smaller, and each
+sourcefile's instruction, branch and line counters are rebuilt from those merged lines. Method, class
+and complexity counts cannot be derived from lines, so they take the same larger-covered/smaller-missed
+rule. Merging a report with itself is then a no-op, which is what `tools/merge-coverage.py` checks.
 
 Neither input is optional. A missing report is an error, never a reason to gate on half the
 evidence: a green gate has to mean both runs happened.
@@ -22,27 +35,49 @@ import xml.etree.ElementTree as ET
 
 COUNTERS = ("INSTRUCTION", "BRANCH", "LINE", "COMPLEXITY", "METHOD", "CLASS")
 
+# The three counters a JaCoCo <line> carries enough information to rebuild.
+FROM_LINES = ("INSTRUCTION", "BRANCH", "LINE")
 
-def add_counters(target, source):
-    """Sum a <counter> set onto another, by type."""
-    by_type = {c.get("type"): c for c in target.findall("counter")}
+
+def counter(element, kind):
+    """The <counter> of one type on an element, made if it is not there yet."""
+    for c in element.findall("counter"):
+        if c.get("type") == kind:
+            return c
+    return ET.SubElement(element, "counter", {"type": kind, "missed": "0", "covered": "0"})
+
+
+def set_counter(element, kind, missed, covered):
+    c = counter(element, kind)
+    c.set("missed", str(missed))
+    c.set("covered", str(covered))
+
+
+def union_counters(into, source):
+    """Two measurements of the same bytecode: covered where either run covered it.
+
+    For method, class and complexity counts, which no line carries, this is the whole rule.
+    """
     for c in source.findall("counter"):
         kind = c.get("type")
-        if kind not in by_type:
-            copy = ET.SubElement(target, "counter", {"type": kind, "missed": "0", "covered": "0"})
-            by_type[kind] = copy
-        by_type[kind].set("missed", str(int(by_type[kind].get("missed")) + int(c.get("missed"))))
-        by_type[kind].set("covered", str(int(by_type[kind].get("covered")) + int(c.get("covered"))))
+        target = counter(into, kind)
+        if target is into.findall("counter")[-1] and target.get("missed") == "0" and target.get("covered") == "0":
+            # freshly made: take this report's numbers as the starting point
+            target.set("missed", c.get("missed"))
+            target.set("covered", c.get("covered"))
+            continue
+        target.set("missed", str(min(int(target.get("missed")), int(c.get("missed")))))
+        target.set("covered", str(max(int(target.get("covered")), int(c.get("covered")))))
 
 
 def merge_line(into, source):
-    """Sum the four numbers a JaCoCo <line> carries: instructions and branches, missed and covered."""
-    for field in ("mi", "ci", "mb", "cb"):
-        into.set(field, str(int(into.get(field, "0")) + int(source.get(field, "0"))))
+    """One line measured by both runs: covered instructions are the larger, missed the smaller."""
+    for field, other, pick in (("ci", "ci", max), ("mi", "mi", min), ("cb", "cb", max), ("mb", "mb", min)):
+        into.set(field, str(pick(int(into.get(field, "0")), int(source.get(other, "0")))))
 
 
 def merge_files(into, source):
-    """Sum one sourcefile element onto another: its lines by number, then its counters."""
+    """One sourcefile measured by both runs: its lines by number, then its counters as a union."""
     lines = {el.get("nr"): el for el in into.findall("line")}
     for el in source.findall("line"):
         nr = el.get("nr")
@@ -50,7 +85,7 @@ def merge_files(into, source):
             merge_line(lines[nr], el)
         else:
             into.append(ET.fromstring(ET.tostring(el)))
-    add_counters(into, source)
+    union_counters(into, source)
 
 
 def merge_packages(into, source):
@@ -65,7 +100,7 @@ def merge_packages(into, source):
                 merge_files(files[sf.get("name")], sf)
             else:
                 packages[name].append(ET.fromstring(ET.tostring(sf)))
-        add_counters(packages[name], pkg)
+        union_counters(packages[name], pkg)
 
 
 def read(path, label):
@@ -89,16 +124,10 @@ def line_total(root):
                for c in cls.findall("counter") if c.get("type") == "LINE")
 
 
-def recount(root):
-    """Write the report-level counters the history recorder reads.
-
-    The merged report is built from source files, and JaCoCo's per-line numbers carry
-    everything the recorder needs: a line counts as covered when any of its instructions was,
-    and its instructions and branches are summed as they stand. The inputs do not always carry
-    report-level counters either, which is why this is computed rather than copied.
-    """
-    totals = {"INSTRUCTION": [0, 0], "BRANCH": [0, 0], "LINE": [0, 0]}
-    for line in root.iter("line"):
+def rebuild_from_lines(element):
+    """Instruction, branch and line counters recomputed from the merged lines of one sourcefile."""
+    totals = {kind: [0, 0] for kind in FROM_LINES}
+    for line in element.findall("line"):
         mi, ci = int(line.get("mi", 0)), int(line.get("ci", 0))
         mb, cb = int(line.get("mb", 0)), int(line.get("cb", 0))
         totals["INSTRUCTION"][0] += mi
@@ -109,10 +138,37 @@ def recount(root):
             totals["LINE"][1] += 1
         elif mi > 0:
             totals["LINE"][0] += 1
+    for kind, (missed, covered) in totals.items():
+        set_counter(element, kind, missed, covered)
+
+
+def sum_children(element, children):
+    """A package or report counter as the sum of the elements it holds."""
+    for kind in COUNTERS:
+        missed = covered = 0
+        for child in children:
+            for c in child.findall("counter"):
+                if c.get("type") == kind:
+                    missed += int(c.get("missed"))
+                    covered += int(c.get("covered"))
+        if missed or covered:
+            set_counter(element, kind, missed, covered)
+
+
+def recount(root):
+    """Rebuild every counter bottom-up: each file from its lines, each package from its files.
+
+    The merged report is built from source files, and JaCoCo's per-line numbers carry everything the
+    recorder and the gate need: a line counts as covered when any of its instructions was, and its
+    instructions and branches are the union of what the two runs saw.
+    """
+    for pkg in root.findall("package"):
+        for sf in pkg.findall("sourcefile"):
+            rebuild_from_lines(sf)
+        sum_children(pkg, pkg.findall("sourcefile"))
     for existing in root.findall("counter"):
         root.remove(existing)
-    for kind, (missed, covered) in totals.items():
-        ET.SubElement(root, "counter", {"type": kind, "missed": str(missed), "covered": str(covered)})
+    sum_children(root, root.findall("package"))
 
 
 def main():
@@ -139,8 +195,6 @@ def main():
     merged = ET.Element("report", {"name": "sapa merged (unit tests + device)"})
     merge_packages(merged, unit)
     merge_packages(merged, device)
-    add_counters(merged, unit)
-    add_counters(merged, device)
     recount(merged)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)

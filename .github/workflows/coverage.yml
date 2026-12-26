@@ -167,6 +167,12 @@ jobs:
         with:
           name: coverage-device
           path: device-coverage
+      # The merge is what the gate reads, so it is checked here, where it runs: a line the unit
+      # tests cover and the device run never reaches is one covered line, and a merge that adds the
+      # two runs together counts it as covered and missed at once. That shipped once; this fails if
+      # it comes back.
+      - name: The merge itself, checked
+        run: python3 tools/test-merge-coverage.py
       - name: Merge the two reports
         run: |
           python3 tools/merge-coverage.py \
