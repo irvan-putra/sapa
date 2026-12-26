@@ -314,10 +314,20 @@ public class MainActivity extends AppCompatActivity {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM); return; }
         startCamera();
     }
-    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
-        super.onRequestPermissionsResult(rc, p, g);
-        if (rc == REQ_CAM && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) startCamera();
-        else status("Camera permission denied. Manual +/- and the number picker still work.");
+    /**
+     * Answers the camera's request only, and looks the camera permission up by name in the answer:
+     * an answer to some other request is not this screen's business, and a grant for a different
+     * permission is not a camera grant.
+     */
+    @Override public void onRequestPermissionsResult(int rc, String[] permissions, int[] granted) {
+        super.onRequestPermissionsResult(rc, permissions, granted);
+        if (rc != REQ_CAM) return;
+        for (int i = 0; i < permissions.length; i++) {
+            if (!Manifest.permission.CAMERA.equals(permissions[i])) continue;
+            if (i < granted.length && granted[i] == PackageManager.PERMISSION_GRANTED) { startCamera(); return; }
+            break;
+        }
+        status("Camera permission denied. Manual +/- and the number picker still work.");
     }
     private void startCamera() {
         btnCam.setEnabled(false);
