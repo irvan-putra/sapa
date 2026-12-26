@@ -2,6 +2,8 @@ package com.vanipy.sapa;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -67,12 +69,13 @@ final class JevClient {
         c.setRequestProperty("Authorization", "Bearer " + apiKey.trim());
         try (OutputStream os = c.getOutputStream()) { os.write(payload); }
         int code = c.getResponseCode();
+        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+        String text = "";
+        if (in != null) { ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n; while ((n = in.read(b)) > 0) bo.write(b, 0, n); text = bo.toString("UTF-8"); }
         if (code == 401 || code == 403) throw new Exception("Jev rejected the key (HTTP " + code + ").");
         if (code == 429 || code == 529) throw new Exception("Jev is busy or rate limited (HTTP " + code + "). Try again shortly.");
         if (code >= 400) throw new Exception("Jev error HTTP " + code + ".");
-        // Read only when there is an answer to read: a refusal is reported by its code above, and
-        // an error stream is the one that can be absent.
-        return summarize(new String(c.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+        return summarize(text);
     }
 
     static String summarize(String json) throws Exception {

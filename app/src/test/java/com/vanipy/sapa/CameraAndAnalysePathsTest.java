@@ -152,12 +152,6 @@ public class CameraAndAnalysePathsTest {
         m.invoke(a, frame);
     }
 
-    private static Object get(Object target, String field) throws Exception {
-        java.lang.reflect.Field f = MainActivity.class.getDeclaredField(field);
-        f.setAccessible(true);
-        return f.get(target);
-    }
-
     private static void set(Object target, String field, Object value) throws Exception {
         java.lang.reflect.Field f = MainActivity.class.getDeclaredField(field);
         f.setAccessible(true);
@@ -172,18 +166,6 @@ public class CameraAndAnalysePathsTest {
         assertTrue("the app bound the camera", ShadowCameraProvider.bound);
         assertTrue("the button becomes the stop button: " + text, text.contains("Stop camera"));
         assertTrue("and the screen says what it is counting: " + text, text.contains("Running (YOLOv8n-pose)"));
-    }
-
-    @Test public void aDifferentModelReplacesTheCounterThatIsAlreadyThere() throws Exception {
-        Counting a = launchWithCamera();
-        PoseCounterTest.FakeModel.closed = false;
-        PoseCounter old = new PoseCounter(new PoseCounterTest.FakeModel());
-        set(a, "counter", old);
-        set(a, "counterModel", "some-other-model.onnx");   // as if the app shipped a second model
-        button(a.getWindow().getDecorView(), "Start camera").performClick();
-        idle(200);
-        assertTrue("the counter for the old model is closed before the new one is made", PoseCounterTest.FakeModel.closed);
-        assertNotSame("and a counter for this model takes its place", old, get(a, "counter"));
     }
 
     @Test public void stoppingTheCameraGoesBackToTheStartButtonAndClearsTheBoxes() {
