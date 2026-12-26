@@ -60,6 +60,12 @@ public class MainActivity extends AppCompatActivity {
         return new PoseCounter(this, model);
     }
 
+    /**
+     * Where the optional Jev calls go. A unit test overrides this to point at a local server: the
+     * app itself always uses the official endpoint, and the value never comes from anywhere else.
+     */
+    protected String jevEndpoint() { return JevClient.URL; }
+
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
     private TextView label(String t, int sp, boolean bold) {
         TextView v = new TextView(this); v.setText(t); v.setTextSize(sp); v.setTextColor(0xFF251F21);
@@ -201,7 +207,6 @@ public class MainActivity extends AppCompatActivity {
 
     /** Describes what is actually inside this build and its live state. */
     private void updateModels() {
-        if (tvModels == null) return;
         String size = "?";
         try (android.content.res.AssetFileDescriptor fd = getAssets().openFd("yolov8n-pose.onnx")) { size = String.format(java.util.Locale.US, "%.1f MB", fd.getLength() / 1048576.0); } catch (Exception ignored) { }
         String ort = "?"; try { ort = ai.onnxruntime.OrtEnvironment.getEnvironment().getVersion(); } catch (Throwable ignored) { }
@@ -278,25 +283,6 @@ public class MainActivity extends AppCompatActivity {
             });
         });
     }
-    private void showSendDialog(final Bitmap out, int[] t, String yoloLine) {
-        // Everything tall lives inside a ScrollView with a height-capped preview, so Send / Cancel stay on screen.
-        int maxImg = Math.max(dp(160), (int) (getResources().getDisplayMetrics().heightPixels * 0.30f));
-        LinearLayout body = new LinearLayout(this); body.setOrientation(LinearLayout.VERTICAL); body.setPadding(dp(20), dp(8), dp(20), dp(8));
-        body.addView(label(yoloLine, 14, true));
-        body.addView(label("Only this one photo is sent (" + t[0] + "x" + t[1] + "). It may show people's faces. Jev is asked how many people and raised hands it sees and is told not to identify anyone. Image support is experimental.", 14, false));
-        ImageView iv = new ImageView(this); iv.setImageBitmap(out); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); iv.setAdjustViewBounds(true);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxImg); ilp.topMargin = dp(8);
-        body.addView(iv, ilp);
-        ScrollView sv = new ScrollView(this); sv.addView(body);
-        new androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Send this photo to Jev?")
-            .setView(sv)
-            .setPositiveButton("Send", (d, w) -> sendPhoto(out))
-            .setNegativeButton("Cancel", (d, w) -> tvPhoto.setText("Cancelled. Nothing was sent."))
-            .setOnCancelListener(d -> tvPhoto.setText("Cancelled. Nothing was sent."))
-            .show();
-        tvPhoto.setText("Waiting for you to tap Send or Cancel. Nothing sent yet.");
-    }
     private void sendPhoto(final Bitmap out) {
         tvPhoto.setText("Sending this one photo to Jev (toggle is ON)...");
         jevNote = "Waiting for Jev (photo sent)..."; showCompare("...", "...");
@@ -304,7 +290,7 @@ public class MainActivity extends AppCompatActivity {
             try {
                 java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
                 out.compress(Bitmap.CompressFormat.JPEG, 88, bo);
-                final JevImage.Result r = JevImage.ask(vault.load(), bo.toByteArray());
+                final JevImage.Result r = JevImage.ask(jevEndpoint(), vault.load(), bo.toByteArray());
                 runOnUiThread(() -> {
                     String hhmm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
                     jevNote = "Jev = photo sent at " + hhmm + " (not live). Same photo: YOLO " + (cmpYoloPeople < 0 ? "-" : cmpYoloPeople) + " people, " + (cmpYoloHands < 0 ? "-" : cmpYoloHands) + " hands. Jev " + JevImage.show(r.people) + " / " + JevImage.show(r.hands) + ". \"?\" = unclear. Peak has no Jev value.";
@@ -423,7 +409,7 @@ public class MainActivity extends AppCompatActivity {
         tvJev.setText("Asking Jev (sending question text and counts only)...");
         new Thread(() -> {
             String out;
-            try { out = (isTest ? "TEST with sample numbers: " : "") + JevClient.ask(vault.load(), now, before); }
+            try { out = (isTest ? "TEST with sample numbers: " : "") + JevClient.ask(jevEndpoint(), vault.load(), now, before); }
             catch (Throwable t) { out = "Jev unavailable: " + t.getMessage(); }
             final String o = out;
             runOnUiThread(() -> { tvJev.setText(o); if (!isTest) { log.add("   " + o); showLog(); } });
