@@ -105,5 +105,12 @@ def writeJacocoOfflineConfig = tasks.register('writeJacocoOfflineConfig') {
 }
 tasks.withType(Test).configureEach {
     dependsOn writeJacocoOfflineConfig
-    classpath = files(jacocoOfflineConfig) + classpath
+    // Prepended when the task runs, not when it is configured: AGP sets this classpath itself
+    // later in the configuration phase, and an earlier assignment is simply replaced. The entry
+    // has to come first because JaCoCo's offline runtime reads the first jacoco-agent.properties
+    // it finds on the classpath, and AGP's own copy says output=none.
+    doFirst {
+        classpath = files(jacocoOfflineConfig) + classpath
+        println "jacoco offline config first on the test classpath: " + classpath.files.take(3)
+    }
 }
