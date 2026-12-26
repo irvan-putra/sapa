@@ -46,6 +46,9 @@ jobs:
       # writes the report from that same run.
       - name: Unit tests with coverage
         run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
+      - name: Where the execution data landed
+        if: always()
+        run: find . -name '*.exec' -printf '%p %s\n' | sort
       - name: Upload the unit-test report
         uses: actions/upload-artifact@v4
         with:
