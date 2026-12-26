@@ -41,6 +41,26 @@ public class PoseCounterTest {
         return o;
     }
 
+    /** Two people, the one further right listed first, so the order out of the counter shows the sort. */
+    private static float[][] twoPeople() {
+        float[][] o = new float[56][8400];
+        int[] visible = {0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14};
+        float[] xs = {520f, 140f};
+        for (int i = 0; i < xs.length; i++) {
+            o[0][i] = xs[i]; o[1][i] = 320; o[2][i] = 100; o[3][i] = 200; o[4][i] = 0.9f;
+            for (int k : visible) { o[5 + k * 3][i] = xs[i]; o[6 + k * 3][i] = 200; o[7 + k * 3][i] = 0.9f; }
+        }
+        return o;
+    }
+
+    @Test public void peopleComeBackInOrderFromTheLeftOfTheFrame() throws Exception {
+        FakeModel.output = twoPeople();
+        List<Person> people = counter().count(frame(320, 640), false);
+        assertEquals("both people are read", 2, people.size());
+        assertTrue("the person further left comes first: " + people.get(0).x0 + " then " + people.get(1).x0,
+                people.get(0).x0 <= people.get(1).x0);
+    }
+
     private static Bitmap frame(int w, int h) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         b.eraseColor(Color.RED);

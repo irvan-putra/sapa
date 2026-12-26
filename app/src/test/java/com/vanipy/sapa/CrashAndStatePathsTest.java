@@ -217,11 +217,9 @@ public class CrashAndStatePathsTest {
                 new java.io.File("/no/such/photo.jpg"))));
     }
 
-    @Test public void theRuntimeVersionIsWordsWhenItCannotLoad() {
+    @Test public void aRuntimeThatCannotLoadLeavesTheSentenceWhole() {
         NoCamera a = launch();
-        String version = a.runtimeVersion();
-        assertNotNull(version);
-        assertFalse("either a version or the words that say it could not load: " + version, version.isEmpty());
+        assertEquals("run by ONNX Runtime on the CPU", a.runtimeClause());
     }
 
     @Test public void theStaticHelpersHoldNothingSoAnInstanceIsHarmless() {

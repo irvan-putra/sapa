@@ -230,30 +230,38 @@ public class MainActivity extends AppCompatActivity {
     /** Describes what is actually inside this build and its live state. */
     private void updateModels() {
         String size = assetSize(MODEL);
-        String ort = runtimeVersion();
+        String runsOn = runtimeClause();
         boolean jevOn = cbJev != null && cbJev.isChecked();
         tvModels.setText(
-            "1. People and hands (on this phone, no internet): YOLOv8n-pose by Ultralytics (AGPL-3.0), ONNX export from Hugging Face Xenova/yolov8n-pose, file yolov8n-pose.onnx, " + size + ", 640x640 input, run by ONNX Runtime " + ort + " on the CPU. Status: " + (counter != null ? "loaded" : "not loaded yet (loads when you start the camera)") + ". It finds body boxes and 17 body points per person; a hand counts as raised when the wrist is above the nose or shoulders. It does not know who anyone is.\n"
+            "1. People and hands (on this phone, no internet): YOLOv8n-pose by Ultralytics (AGPL-3.0), ONNX export from Hugging Face Xenova/yolov8n-pose, file yolov8n-pose.onnx, " + size + ", 640x640 input, " + runsOn + ". Status: " + (counter != null ? "loaded" : "not loaded yet (loads when you start the camera)") + ". It finds body boxes and 17 body points per person; a hand counts as raised when the wrist is above the nose or shoulders. It does not know who anyone is.\n"
           + "2. Round insight (online, optional): Jev (model jev-latest) by TypeSafe through api.typesafe.ai. Status: " + (jevOn ? "switched on" : "off") + (vault != null && vault.has() ? ", key saved" : ", no key saved") + ". Sends text and numbers only. Not yet tried against the live service by the author.\n"
           + "3. Photo question (online, optional, experimental): the same Jev model through api.typesafe.ai with TypeSafe's experimental images flag. Sends one photo only after you pick it, preview it and tap Send; Jev answers a people count and a raised-hand count (choices 0 to 30, or more) that are shown next to the on-phone YOLO count for the same photo. Not yet tried against the live service by the author.\n"
           + "Random pick is a plain random choice among the detected boxes, not a model.");
     }
 
-    /** The size of an asset in this build, or words saying it could not be read. */
+    /**
+     * The size of an asset in this build, counted as it is read, or words saying it could not be read.
+     * The descriptor's declared length would be cheaper, but a descriptor cannot be opened and closed
+     * where the JVM tests run, so that measurement could only ever be taken on a device.
+     */
     String assetSize(String asset) {
+        long bytes = 0;
         try (java.io.InputStream in = getAssets().open(asset)) {
-            return String.format(java.util.Locale.US, "%.1f MB", in.available() / 1048576.0);
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) bytes += n;
         } catch (java.io.IOException e) {
             return "size unknown";
         }
+        return String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0);
     }
 
-    /** ONNX Runtime's version, or words saying this machine cannot load it. */
-    String runtimeVersion() {
+    /** Which ONNX Runtime runs this build, or the plain clause when it cannot load on this machine. */
+    String runtimeClause() {
         try {
-            return ai.onnxruntime.OrtEnvironment.getEnvironment().getVersion();
+            return "run by ONNX Runtime " + ai.onnxruntime.OrtEnvironment.getEnvironment().getVersion() + " on the CPU";
         } catch (Throwable e) {
-            return "not loadable here";
+            return "run by ONNX Runtime on the CPU";
         }
     }
 
@@ -288,15 +296,14 @@ public class MainActivity extends AppCompatActivity {
     }
     /** The turn the photo asks for, in degrees; 0 when its orientation cannot be read. */
     int rotationOf(android.net.Uri uri) {
+        int rot = 0;
         try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
             int ori = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
-            if (ori == 6) return 90;
-            if (ori == 3) return 180;
-            if (ori == 8) return 270;
-            return 0;
-        } catch (Throwable e) {
-            return 0;   // no readable orientation: the photo is sent the way it was read
+            if (ori == 6) rot = 90; else if (ori == 3) rot = 180; else if (ori == 8) rot = 270;
+        } catch (Exception e) {
+            rot = 0;   // no readable orientation: the photo is sent the way it was read
         }
+        return rot;
     }
 
     private void frameToJev() {
