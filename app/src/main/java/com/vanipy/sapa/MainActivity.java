@@ -229,15 +229,32 @@ public class MainActivity extends AppCompatActivity {
 
     /** Describes what is actually inside this build and its live state. */
     private void updateModels() {
-        String size = "?";
-        try (android.content.res.AssetFileDescriptor fd = getAssets().openFd("yolov8n-pose.onnx")) { size = String.format(java.util.Locale.US, "%.1f MB", fd.getLength() / 1048576.0); } catch (Exception ignored) { }
-        String ort = "?"; try { ort = ai.onnxruntime.OrtEnvironment.getEnvironment().getVersion(); } catch (Throwable ignored) { }
+        String size = assetSize(MODEL);
+        String ort = runtimeVersion();
         boolean jevOn = cbJev != null && cbJev.isChecked();
         tvModels.setText(
             "1. People and hands (on this phone, no internet): YOLOv8n-pose by Ultralytics (AGPL-3.0), ONNX export from Hugging Face Xenova/yolov8n-pose, file yolov8n-pose.onnx, " + size + ", 640x640 input, run by ONNX Runtime " + ort + " on the CPU. Status: " + (counter != null ? "loaded" : "not loaded yet (loads when you start the camera)") + ". It finds body boxes and 17 body points per person; a hand counts as raised when the wrist is above the nose or shoulders. It does not know who anyone is.\n"
           + "2. Round insight (online, optional): Jev (model jev-latest) by TypeSafe through api.typesafe.ai. Status: " + (jevOn ? "switched on" : "off") + (vault != null && vault.has() ? ", key saved" : ", no key saved") + ". Sends text and numbers only. Not yet tried against the live service by the author.\n"
           + "3. Photo question (online, optional, experimental): the same Jev model through api.typesafe.ai with TypeSafe's experimental images flag. Sends one photo only after you pick it, preview it and tap Send; Jev answers a people count and a raised-hand count (choices 0 to 30, or more) that are shown next to the on-phone YOLO count for the same photo. Not yet tried against the live service by the author.\n"
           + "Random pick is a plain random choice among the detected boxes, not a model.");
+    }
+
+    /** The size of an asset in this build, or words saying it could not be read. */
+    String assetSize(String asset) {
+        try (java.io.InputStream in = getAssets().open(asset)) {
+            return String.format(java.util.Locale.US, "%.1f MB", in.available() / 1048576.0);
+        } catch (java.io.IOException e) {
+            return "size unknown";
+        }
+    }
+
+    /** ONNX Runtime's version, or words saying this machine cannot load it. */
+    String runtimeVersion() {
+        try {
+            return ai.onnxruntime.OrtEnvironment.getEnvironment().getVersion();
+        } catch (Throwable e) {
+            return "not loadable here";
+        }
     }
 
     // ---- optional photo question to Jev: only after the user picks a photo, sees it, and taps Send ----
@@ -265,14 +282,23 @@ public class MainActivity extends AppCompatActivity {
         android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options(); o2.inSampleSize = sample;
         Bitmap b; try (java.io.InputStream in = getContentResolver().openInputStream(uri)) { b = android.graphics.BitmapFactory.decodeStream(in, null, o2); }
         if (b == null) return null;
-        int rot = 0;
-        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-            int ori = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
-            if (ori == 6) rot = 90; else if (ori == 3) rot = 180; else if (ori == 8) rot = 270;
-        } catch (Throwable ignored) { }
+        int rot = rotationOf(uri);
         if (rot != 0) { Matrix mx = new Matrix(); mx.postRotate(rot); b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), mx, true); }
         return b;
     }
+    /** The turn the photo asks for, in degrees; 0 when its orientation cannot be read. */
+    int rotationOf(android.net.Uri uri) {
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+            int ori = new android.media.ExifInterface(in).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+            if (ori == 6) return 90;
+            if (ori == 3) return 180;
+            if (ori == 8) return 270;
+            return 0;
+        } catch (Throwable e) {
+            return 0;   // no readable orientation: the photo is sent the way it was read
+        }
+    }
+
     private void frameToJev() {
         Bitmap f = lastFrame;
         if (f == null) { tvPhoto.setText("Start the camera first. Nothing was sent."); return; }

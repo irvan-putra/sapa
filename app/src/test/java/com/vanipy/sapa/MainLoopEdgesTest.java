@@ -42,6 +42,13 @@ public class MainLoopEdgesTest {
         }
     }
 
+    /** A screen whose model cannot be made, which is what a missing runtime looks like. */
+    public static class NoModel extends MainActivity {
+        @Override protected PoseCounter makeCounter(String model) throws Exception {
+            throw new IllegalStateException("synthetic model failure");
+        }
+    }
+
     private static void collect(View v, List<View> out) {
         out.add(v);
         if (v instanceof ViewGroup) {
@@ -56,6 +63,11 @@ public class MainLoopEdgesTest {
         List<T> out = new ArrayList<>();
         for (View v : every) if (type.isInstance(v)) out.add(type.cast(v));
         return out;
+    }
+
+    private static Button button(View root, String text) {
+        for (Button b : all(root, Button.class)) if (text.equals(b.getText().toString())) return b;
+        return null;
     }
 
     private static String allText(View root) {
@@ -150,6 +162,17 @@ public class MainLoopEdgesTest {
         idle(5);
         assertTrue("the failure is on the screen: " + allText(a.getWindow().getDecorView()),
                 allText(a.getWindow().getDecorView()).contains("Scan error: synthetic failure"));
+    }
+
+    @Test public void aModelThatCannotBeMadeSaysSoAndLeavesManualModeWorking() {
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA);
+        NoModel a = Robolectric.buildActivity(NoModel.class).setup().get();
+        button(a.getWindow().getDecorView(), "Start camera").performClick();
+        idle(200);
+        String text = allText(a.getWindow().getDecorView());
+        assertTrue("it names the failure: " + text, text.contains("Model failed: synthetic model failure"));
+        assertTrue("and says the manual way still works: " + text, text.contains("Manual mode still works."));
+        assertTrue("the camera button is usable again: " + text, text.contains("Start camera"));
     }
 
     @Test public void leavingTheScreenStopsTheCameraAndShutsTheWorkerDown() throws Exception {

@@ -205,6 +205,25 @@ public class CrashAndStatePathsTest {
         assertTrue("and the size it read from the build: " + text, text.contains("MB"));
     }
 
+    @Test public void anAssetTheBuildDoesNotHaveSaysSoInsteadOfPretending() {
+        NoCamera a = launch();
+        assertEquals("size unknown", a.assetSize("no-such-model.onnx"));
+        assertTrue("a build that has the model reports its size", a.assetSize(MainActivity.MODEL).endsWith("MB"));
+    }
+
+    @Test public void aPhotoWhoseOrientationCannotBeReadIsSentUnturned() {
+        NoCamera a = launch();
+        assertEquals(0, a.rotationOf(android.net.Uri.fromFile(
+                new java.io.File("/no/such/photo.jpg"))));
+    }
+
+    @Test public void theRuntimeVersionIsWordsWhenItCannotLoad() {
+        NoCamera a = launch();
+        String version = a.runtimeVersion();
+        assertNotNull(version);
+        assertFalse("either a version or the words that say it could not load: " + version, version.isEmpty());
+    }
+
     @Test public void theStaticHelpersHoldNothingSoAnInstanceIsHarmless() {
         // Java writes a constructor for every class, so a class of static helpers still has one and
         // the gate counts it. There is no state to set up and nothing to keep: making one is the
