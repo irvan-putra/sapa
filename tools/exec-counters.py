@@ -36,7 +36,14 @@ def main(path):
     probes = 0
     hit = 0
     touched = 0
+    sessions = 1
     while i < len(data):
+        # Every dump appends its own header before its records, so a file that
+        # two writers touched, or that was written twice, carries more than one.
+        if data[i] == 0x01 and data[i:i + 3] == b'\x01\x00\x56':
+            sessions += 1
+            i += 3
+            continue
         i += 8
         length, i = read_varint(data, i)
         packed = (length + 7) // 8
@@ -51,7 +58,7 @@ def main(path):
         hit += hits
         if hits:
             touched += 1
-    print(f'classes {classes} probes {probes} hit {hit} classes-with-hits {touched}')
+    print(f'sessions {sessions} classes {classes} probes {probes} hit {hit} classes-with-hits {touched}')
     return 0
 
 
