@@ -105,10 +105,15 @@ def read_report(path):
 
 
 def uncovered_lines(path):
-    """The line numbers this repository's own files leave unexecuted, per file.
+    """What this repository's own files leave unexecuted, per file.
 
     A failing gate that only says "163 lines" leaves the reader to find them. The report already
     carries them, so the failure names them, file by file, as ranges.
+
+    Two numbers per file, labelled, because they answer different questions and are not the same
+    number: the LINE counter is the gate's own figure, a line no test reached at all, while a line
+    with missed instructions but a covered line was entered and left part of its work undone - a
+    branch or an operand. The first is the gate number, the second is the work list.
     """
     root = ET.parse(path).getroot()
     out = {}
@@ -118,13 +123,20 @@ def uncovered_lines(path):
             name = sf.get("name", "")
             if not own_source(pkg_name, name) or native_only(pkg_name, name):
                 continue
-            missed = sorted(
-                int(el.get("nr"))
-                for el in sf.iter("line")
-                if int(el.get("mi") or 0) > 0
-            )
-            if missed:
-                out[pkg_name + "/" + name] = missed
+            lines = []
+            partial = []
+            for el in sf.iter("line"):
+                nr = int(el.get("nr"))
+                missed_lines = int(el.get("mi") or 0)
+                if missed_lines == 0:
+                    continue
+                covered = int(el.get("ci") or 0)
+                if covered == 0:
+                    lines.append(nr)
+                else:
+                    partial.append(nr)
+            if lines or partial:
+                out[pkg_name + "/" + name] = (sorted(lines), sorted(partial))
     return out
 
 
@@ -189,9 +201,12 @@ def main():
             "Both figures are required at 100 - every file this repository writes, tests included, "
             "and the product on its own: write the test, or delete the code a test cannot reach."
         )
-        print("lines no test reaches:")
-        for name, numbers in sorted(uncovered_lines(args.report).items()):
-            print(f"  {name}: {as_ranges(numbers)}")
+        print("what the gate counts, and the wider work list, per file:")
+        for name, (lines, partial) in sorted(uncovered_lines(args.report).items()):
+            if lines:
+                print(f"  {name}: lines no test reaches: {as_ranges(lines)}")
+            if partial:
+                print(f"  {name}: lines reached only in part: {as_ranges(partial)}")
         return 1
     print("coverage gate ok: every measure is fully covered, in both figures")
     return 0
