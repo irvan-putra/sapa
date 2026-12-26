@@ -1,16 +1,12 @@
 package com.vanipy.sapa;
 
 import static org.junit.Assert.*;
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
 import java.util.List;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
-import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 /**
@@ -21,20 +17,20 @@ import org.robolectric.annotation.Config;
 @Config(sdk = 34)
 public class PoseCounterTest {
 
-    public static class Fake extends PoseCounter {
+    /** The model, replaced: the native inference is the one thing a JVM test cannot run. */
+    public static class FakeModel implements PoseModel {
         static float[][] output;
         static int runs;
         static float[] lastInput;
+        static boolean closed;
 
-        Fake(Context ctx) throws Exception { super(ctx, "yolov8n-pose.onnx"); }
-
-        @Override protected OrtEnvironment environment() { return null; }
-        @Override protected OrtSession openSession(Context ctx, String asset) { return null; }
-        @Override protected float[][] runSession(float[] in) {
+        @Override public float[][] run(float[] in) {
             runs++;
             lastInput = in;
             return output;
         }
+
+        @Override public void close() { closed = true; }
     }
 
     private static float[][] onePerson() {
@@ -51,18 +47,18 @@ public class PoseCounterTest {
         return b;
     }
 
-    private static Fake counter() throws Exception {
-        Fake f = new Fake(RuntimeEnvironment.getApplication());
-        Fake.runs = 0;
-        return f;
+    private static PoseCounter counter() {
+        FakeModel.runs = 0;
+        FakeModel.closed = false;
+        return new PoseCounter(new FakeModel());
     }
 
     @Test public void oneFrameIsScaledPackedAndReadBackAsOnePerson() throws Exception {
-        Fake.output = onePerson();
-        Fake f = counter();
+        FakeModel.output = onePerson();
+        PoseCounter f = counter();
         List<Person> people = f.count(frame(320, 640), false);
-        assertEquals("the whole frame is one inference", 1, Fake.runs);
-        assertEquals(3 * 640 * 640, Fake.lastInput.length);
+        assertEquals("the whole frame is one inference", 1, FakeModel.runs);
+        assertEquals(3 * 640 * 640, FakeModel.lastInput.length);
         assertEquals(1, people.size());
         Person p = people.get(0);
         assertTrue("the box is normalised to the frame", p.x1 > p.x0 && p.y1 > p.y0);
@@ -70,10 +66,10 @@ public class PoseCounterTest {
     }
 
     @Test public void thePaddingIsGreyAndThePictureIsWhereItBelongs() throws Exception {
-        Fake.output = new float[56][8400];
-        Fake f = counter();
+        FakeModel.output = new float[56][8400];
+        PoseCounter f = counter();
         f.count(frame(320, 640), false);
-        float[] in = Fake.lastInput;
+        float[] in = FakeModel.lastInput;
         int picture = 100 * 640 + 100;
         int padding = 100 * 640 + 500;
         assertEquals("red where the picture is", 1f, in[picture], 1e-6f);
@@ -83,17 +79,17 @@ public class PoseCounterTest {
     }
 
     @Test public void wideModeAddsSixTilesAndStillCountsOnePersonOnce() throws Exception {
-        Fake.output = onePerson();
-        Fake f = counter();
+        FakeModel.output = onePerson();
+        PoseCounter f = counter();
         List<Person> people = f.count(frame(400, 400), true);
-        assertEquals("one full frame plus six tiles", 7, Fake.runs);
+        assertEquals("one full frame plus six tiles", 7, FakeModel.runs);
         assertFalse("the tiles do produce people", people.isEmpty());
         for (Person p : people) assertTrue(p.x0 >= 0f && p.x1 <= 1.01f);
     }
 
     @Test public void aFrameWithNobodyGivesNobody() throws Exception {
-        Fake.output = new float[56][8400];
-        Fake f = counter();
+        FakeModel.output = new float[56][8400];
+        PoseCounter f = counter();
         assertTrue(f.count(frame(320, 320), false).isEmpty());
     }
 
@@ -102,15 +98,16 @@ public class PoseCounterTest {
         o[0][1] = 80; o[1][1] = 320; o[2][1] = 60; o[3][1] = 200; o[4][1] = 0.8f;
         int[] visible = {0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14};
         for (int k : visible) { o[5 + k * 3][1] = 80; o[6 + k * 3][1] = 200; o[7 + k * 3][1] = 0.9f; }
-        Fake.output = o;
-        Fake f = counter();
+        FakeModel.output = o;
+        PoseCounter f = counter();
         List<Person> people = f.count(frame(320, 320), false);
         assertEquals(2, people.size());
         assertTrue("left first", people.get(0).x0 < people.get(1).x0);
     }
 
-    @Test public void closingWithoutASessionIsQuiet() throws Exception {
-        Fake.output = new float[56][8400];
+    @Test public void closingTheCounterClosesTheModel() throws Exception {
+        FakeModel.output = new float[56][8400];
         counter().close();
+        assertTrue("the model is the thing that holds the session, so closing the counter closes it", FakeModel.closed);
     }
 }

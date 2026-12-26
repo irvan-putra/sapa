@@ -1,17 +1,10 @@
 package com.vanipy.sapa;
 
-import ai.onnxruntime.OnnxTensor;
-import ai.onnxruntime.OrtEnvironment;
-import ai.onnxruntime.OrtSession;
 import android.content.Context;
 import android.graphics.Bitmap;
-import java.io.InputStream;
-import java.nio.FloatBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * On-device people + pose detection with YOLOv8n-pose (Ultralytics, AGPL-3.0) through ONNX Runtime.
@@ -19,41 +12,15 @@ import java.util.Map;
  */
 class PoseCounter {
     private static final int S = PoseMath.S;
-    private final OrtEnvironment env = environment();
-    private final OrtSession session;
+    private final PoseModel model;
 
-    PoseCounter(Context ctx, String asset) throws Exception {
-        session = openSession(ctx, asset);
-    }
+    /** The app's counter: ONNX Runtime behind the PoseModel interface. */
+    PoseCounter(Context ctx, String asset) throws Exception { this(new OnnxPoseModel(ctx, asset)); }
 
-    /**
-     * The ONNX Runtime environment. Its native library is not on a JVM's library path, so a unit
-     * test replaces this; the app gets the real environment.
-     */
-    protected OrtEnvironment environment() { return OrtEnvironment.getEnvironment(); }
+    /** A counter over any model: the JVM tests pass a fake one and drive the whole frame path. */
+    PoseCounter(PoseModel model) { this.model = model; }
 
-    /** Opens the model session. A unit test replaces this, because it has no native runtime. */
-    protected OrtSession openSession(Context ctx, String asset) throws Exception {
-        byte[] model;
-        try (InputStream in = ctx.getAssets().open(asset)) { model = in.readAllBytes(); }
-        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
-        o.setIntraOpNumThreads(4);
-        return env.createSession(model, o);
-    }
-
-    /**
-     * The one call into ONNX Runtime: the packed tensor in, the first output out. The default is the
-     * real call with the same tensor and result lifetimes; a test supplies a synthetic output.
-     */
-    protected float[][] runSession(float[] in) throws Exception {
-        Map<String, OnnxTensor> inputs = new HashMap<>();
-        try (OnnxTensor t = OnnxTensor.createTensor(env, FloatBuffer.wrap(in), new long[]{1, 3, S, S})) {
-            inputs.put(session.getInputNames().iterator().next(), t);
-            try (OrtSession.Result res = session.run(inputs)) { return ((float[][][]) res.get(0).getValue())[0]; }
-        }
-    }
-
-    void close() { try { if (session != null) session.close(); } catch (Exception ignored) { } }
+    void close() throws Exception { model.close(); }
 
     /** One inference on a bitmap; returns people in that bitmap's normalized coordinates. */
     private List<PoseMath.Det> infer(Bitmap bmp) throws Exception {
@@ -70,7 +37,7 @@ class PoseCounter {
             in[S * S + y * S + x] = ((p >> 8) & 255) / 255f;
             in[2 * S * S + y * S + x] = (p & 255) / 255f;
         }
-        float[][] raw = runSession(in);
+        float[][] raw = model.run(in);
         return PoseMath.decode(raw, nw, nh);
     }
 
