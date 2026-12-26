@@ -180,4 +180,106 @@ public class PoseMathTest {
         List<List<Person>> empty = new ArrayList<>();
         assertTrue(PoseMath.confirm(Arrays.asList(c), empty).isEmpty());
     }
+
+    private static PoseMath.Det body(float cx, float cy, float w, float h, float conf) {
+        PoseMath.Det d = new PoseMath.Det();
+        d.cx = cx; d.cy = cy; d.w = w; d.h = h; d.conf = conf;
+        return d;
+    }
+
+    private static void kp(PoseMath.Det d, int index, float x, float y, float conf) {
+        d.kp[index * 3] = x; d.kp[index * 3 + 1] = y; d.kp[index * 3 + 2] = conf;
+    }
+
+    private static void wholeBody(PoseMath.Det d) {
+        for (int k : new int[]{0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14}) kp(d, k, d.cx, d.cy, 0.9f);
+    }
+
+    @Test public void aWristBelowTheNoseIsNotARaisedHand() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        kp(d, 0, 0.5f, 0.3f, 0.9f);
+        kp(d, 9, 0.6f, 0.7f, 0.9f);
+        kp(d, 10, 0.4f, 0.7f, 0.9f);
+        assertFalse("a hand at the waist is not raised", PoseMath.toPerson(d, 0f, 0f, 1f, 1f).raised);
+    }
+
+    @Test public void seenFromBehindAHandAboveBothShouldersIsRaised() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        kp(d, 5, 0.45f, 0.35f, 0.9f);
+        kp(d, 6, 0.55f, 0.35f, 0.9f);
+        kp(d, 9, 0.5f, 0.1f, 0.9f);
+        assertTrue("with no face, the shoulders are the line", PoseMath.toPerson(d, 0f, 0f, 1f, 1f).raised);
+    }
+
+    @Test public void seenFromBehindWithOneShoulderMissingTheHandIsNotCounted() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        kp(d, 5, 0.45f, 0.35f, 0.9f);
+        kp(d, 9, 0.5f, 0.1f, 0.9f);
+        assertFalse("one shoulder is not enough to say a hand is up", PoseMath.toPerson(d, 0f, 0f, 1f, 1f).raised);
+    }
+
+    @Test public void aBodyWithoutAShoulderIsNotAPerson() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        for (int k : new int[]{0, 1, 2, 3, 4, 11, 12, 13, 14}) kp(d, k, d.cx, d.cy, 0.9f);
+        assertFalse("no shoulder, no person", PoseMath.accept(d, true));
+    }
+
+    @Test public void aBodyWithAHeadAndNoHipsIsStillAPerson() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        for (int k : new int[]{0, 1, 2, 3, 4, 5, 6}) kp(d, k, d.cx, d.cy, 0.9f);
+        assertTrue("a head is enough evidence with a shoulder", PoseMath.accept(d, true));
+    }
+
+    @Test public void aBoxAsBigAsTheTileIsNotOnePerson() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.95f, 0.95f, 0.9f);
+        wholeBody(d);
+        assertFalse("a box that fills the tile is not one person", PoseMath.accept(d, false));
+        assertTrue("the same box in the full frame is not judged that way", PoseMath.accept(d, true));
+    }
+
+    @Test public void aBoxTooSmallToBeAPersonIsDropped() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.03f, 0.03f, 0.9f);
+        wholeBody(d);
+        assertFalse("a speck is not a person", PoseMath.accept(d, true));
+    }
+
+    @Test public void onlyTheRightShoulderIsEnoughToSeeAShoulder() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        for (int k : new int[]{0, 1, 2, 3, 4, 6, 11, 12, 13, 14}) kp(d, k, d.cx, d.cy, 0.9f);
+        assertTrue("either shoulder will do", PoseMath.accept(d, true));
+    }
+
+    @Test public void onlyTheRightHipIsEnoughToSeeAHip() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        for (int k : new int[]{0, 1, 2, 3, 4, 5, 6, 12, 13, 14}) kp(d, k, d.cx, d.cy, 0.9f);
+        assertTrue("either hip will do", PoseMath.accept(d, true));
+    }
+
+    @Test public void aShoulderWithNoHeadAndNoHipsIsNotAPerson() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        for (int k : new int[]{5, 6, 7, 8, 9, 10, 13, 14}) kp(d, k, d.cx, d.cy, 0.9f);
+        // eight points, so the count passes; there is no head and no hip, so the rule is what refuses it
+        assertFalse("a shoulder alone is not a body", PoseMath.accept(d, true));
+    }
+
+    @Test public void aWideShortBoxInATileIsNotRefusedForItsSize() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.95f, 0.5f, 0.9f);
+        wholeBody(d);
+        assertTrue("only a box that fills the tile both ways is refused", PoseMath.accept(d, false));
+    }
+
+    @Test public void seenFromBehindWithTheRightShoulderMissingTheHandIsNotCounted() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        kp(d, 6, 0.55f, 0.35f, 0.9f);
+        kp(d, 9, 0.5f, 0.1f, 0.9f);
+        assertFalse("one shoulder, the other one, is still one", PoseMath.toPerson(d, 0f, 0f, 1f, 1f).raised);
+    }
+
+    @Test public void seenFromBehindAHandBelowTheShouldersIsNotRaised() {
+        PoseMath.Det d = body(0.5f, 0.5f, 0.2f, 0.4f, 0.9f);
+        kp(d, 5, 0.45f, 0.35f, 0.9f);
+        kp(d, 6, 0.55f, 0.35f, 0.9f);
+        kp(d, 9, 0.5f, 0.6f, 0.9f);
+        assertFalse("a hand at the side is not up", PoseMath.toPerson(d, 0f, 0f, 1f, 1f).raised);
+    }
 }

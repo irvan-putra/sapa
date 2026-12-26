@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.view.View;
 import android.view.ViewGroup;
@@ -240,6 +241,96 @@ public class ScreenBranchPathsTest {
             waitFor(root, () -> allText(root).contains("Jev = photo sent at"), "the send note");
             assertTrue("with no on-phone count to show, both numbers are dashes: " + allText(root),
                     allText(root).contains("YOLO - people, - hands"));
+        }
+    }
+
+    @Test public void aSecondPhotoReusesTheCounterTheFirstOneMade() throws Exception {
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.CAMERA);
+        PhotoKeyAndPickPathsTest.Counting a = Robolectric.buildActivity(PhotoKeyAndPickPathsTest.Counting.class).setup().get();
+        View root = a.getWindow().getDecorView();
+        set(a, "lastFrame", Bitmap.createBitmap(320, 480, Bitmap.Config.ARGB_8888));
+        button(root, "Check camera frame").performClick();
+        waitFor(root, () -> allText(root).contains("On this phone, YOLO counts"), "the first count");
+        Object counter = get(a, "counter");
+        button(root, "Check camera frame").performClick();
+        idle(200);
+        assertSame("the counter is made once and reused", counter, get(a, "counter"));
+    }
+
+    @Test public void aCameraAnswerThatIsShorterThanTheRequestIsNotAGrant() {
+        NoCamera a = launch();
+        a.onRequestPermissionsResult(7,
+                new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA},
+                new int[]{PackageManager.PERMISSION_GRANTED});
+        idle(5);
+        assertTrue("the camera has no answer in it, so it is not granted: " + allText(a.getWindow().getDecorView()),
+                allText(a.getWindow().getDecorView()).contains("Camera permission denied"));
+    }
+
+    @Test public void startingTheCameraTwiceKeepsTheCounterItAlreadyHas() throws Exception {
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA);
+        CountingWithCamera a = Robolectric.buildActivity(CountingWithCamera.class).setup().get();
+        View root = a.getWindow().getDecorView();
+        button(root, "Start camera").performClick();
+        idle(200);
+        Object counter = get(a, "counter");
+        assertNotNull("the first start makes the counter", counter);
+        button(root, "Start camera").performClick();   // the bind fails without a camera, so this starts again
+        idle(200);
+        assertSame("the same model does not need a second counter", counter, get(a, "counter"));
+    }
+
+    @Test public void aFrameArrivingWhileTheLastOneIsStillBeingCountedIsDropped() throws Exception {
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA);
+        CountingWithCamera a = Robolectric.buildActivity(CountingWithCamera.class).setup().get();
+        set(a, "running", true);
+        set(a, "busy", true);
+        set(a, "counter", a.makeCounter("yolov8n-pose.onnx"));
+        Method analyse = MainActivity.class.getDeclaredMethod("analyze", androidx.camera.core.ImageProxy.class);
+        analyse.setAccessible(true);
+        analyse.invoke(a, new CameraAndAnalysePathsTest.FakeImage(
+                Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888), 0));
+        idle(5);
+        assertNull("a frame that arrives mid-count is not kept", get(a, "lastFrame"));
+        assertEquals("and it is not left busy forever", false, get(a, "busy"));
+    }
+
+    @Test public void aPickWhileTheCameraRunsButNothingIsSeenSaysNobodyIsThere() throws Exception {
+        NoCamera a = launch();
+        set(a, "running", true);
+        View root = a.getWindow().getDecorView();
+        button(root, "Everyone seen").performClick();
+        assertTrue("nobody visible: " + allText(root), allText(root).contains("Nobody visible."));
+    }
+
+    @Test public void aPickWithoutAFrameStillNamesOneAndLeavesThePictureAlone() throws Exception {
+        NoCamera a = launch();
+        View root = a.getWindow().getDecorView();
+        List<Person> people = new ArrayList<>();
+        Person p = new Person();
+        p.x0 = 0.1f; p.y0 = 0.1f; p.x1 = 0.2f; p.y1 = 0.4f; p.conf = 0.8f;
+        people.add(p);
+        set(a, "poses", people);
+        set(a, "running", true);
+        set(a, "lastFrame", null);
+        button(root, "Everyone seen").performClick();
+        assertTrue("it still picks one: " + allText(root), allText(root).contains("of 1 (everyone seen)"));
+        assertNull("and there is no picture to freeze", get(a, "lastFrame"));
+    }
+
+    @Test public void leavingAScreenThatWasNotRunningChangesNothing() {
+        NoCamera a = launch();
+        a.onStop();
+        idle(5);
+        assertTrue("nothing is reported off that was never on: " + allText(a.getWindow().getDecorView()),
+                allText(a.getWindow().getDecorView()).contains("Camera is off."));
+    }
+
+    /** A screen with a real counter over a synthetic model, for the camera paths. */
+    public static class CountingWithCamera extends MainActivity {
+        @Override protected PoseCounter makeCounter(String model) {
+            PoseCounterTest.FakeModel.output = CameraAndAnalysePathsTest.onePerson();
+            return new PoseCounter(new PoseCounterTest.FakeModel());
         }
     }
 }
