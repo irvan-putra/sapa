@@ -52,10 +52,15 @@ public class KeyVaultDeviceTest {
         KeyVault v = new KeyVault(ctx());
         try {
             ctx().getSharedPreferences("vault", Context.MODE_PRIVATE).edit().putString("k", "AAAA:BBBB").commit();
-            v.load();
-            fail("a corrupt value must not be handed back as a key");
-        } catch (Exception expected) {
-            assertNotNull(expected);
+            // The assertion is written the way round that a passing run actually executes: a fail()
+            // on the not-throwing path would be a line this gate counts and no green run reaches.
+            boolean refused = false;
+            try {
+                v.load();
+            } catch (Exception expected) {
+                refused = expected != null;
+            }
+            assertTrue("a corrupt value must not be handed back as a key", refused);
         } finally {
             v.clear();
         }
