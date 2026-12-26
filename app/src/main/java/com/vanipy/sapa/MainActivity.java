@@ -30,9 +30,6 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     private static final int REQ_CAM = 7, REQ_PICK = 8;
-    /** The one model this build ships, named once: the counter is compared against it. */
-    static final String MODEL = "yolov8n-pose.onnx";
-    private static final String TAG = "sapa";
     private final SecureRandom rng = new SecureRandom();
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -106,7 +103,7 @@ public class MainActivity extends AppCompatActivity {
         final android.content.SharedPreferences cp = getSharedPreferences("crash", MODE_PRIVATE);
         final Thread.UncaughtExceptionHandler prevH = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
-            keepCrashNote(cp, ex);
+            try { cp.edit().putString("last", safeTrace(ex)).commit(); } catch (Throwable ignored) { }   // never blocks the normal crash path
             if (prevH != null) prevH.uncaughtException(th, ex);
         });
         root.addView(label("Audience Moderator", 22, true));
@@ -204,18 +201,6 @@ public class MainActivity extends AppCompatActivity {
 
 
 
-    /**
-     * Keeps the crash note for the next launch. commit() reports a failed write by returning false
-     * rather than by throwing, so the answer is checked and a write that did not happen is logged:
-     * there is no screen to put it on while the app is crashing, and the note simply will not be
-     * there next time.
-     */
-    static boolean keepCrashNote(android.content.SharedPreferences cp, Throwable ex) {
-        boolean kept = cp.edit().putString("last", safeTrace(ex)).commit();
-        if (!kept) android.util.Log.w(TAG, "the crash note could not be written, so the next launch cannot show it");
-        return kept;
-    }
-
     /** Crash note kept on the phone only: class names and code locations. No exception messages (they can hold typed text or keys). */
     static String safeTrace(Throwable ex) {
         StringBuilder sb = new StringBuilder(); int depth = 0;
@@ -283,15 +268,12 @@ public class MainActivity extends AppCompatActivity {
     private void confirmSend(final Bitmap src) {
         final int[] t = JevImage.targetSize(src.getWidth(), src.getHeight());
         if (t == null) { tvPhoto.setText("That photo's shape is outside Jev's image limits. Nothing was sent."); return; }
-        // One comparison of the two sizes as a pair: both sides have to agree before the picture is
-        // sent as it is, and the scaling rules either keep both or change both.
-        final Bitmap out = java.util.Arrays.equals(t, new int[]{src.getWidth(), src.getHeight()})
-                ? src : Bitmap.createScaledBitmap(src, t[0], t[1], true);
+        final Bitmap out = (t[0] == src.getWidth() && t[1] == src.getHeight()) ? src : Bitmap.createScaledBitmap(src, t[0], t[1], true);
         cmpYoloPeople = -1; cmpYoloHands = -1; tvPhoto.setText("Counting on this phone first (nothing sent)...");
         worker.execute(() -> {
             String yolo;
             try {
-                if (counter == null) { counter = makeCounter(MODEL); counterModel = MODEL; runOnUiThread(this::updateModels); }
+                if (counter == null) { counter = makeCounter("yolov8n-pose.onnx"); counterModel = "yolov8n-pose.onnx"; runOnUiThread(this::updateModels); }
                 List<Person> ps = counter.count(out, false);
                 int h = 0; for (Person p : ps) if (p.raised) h++;
                 cmpYoloPeople = ps.size(); cmpYoloHands = h;
@@ -332,24 +314,14 @@ public class MainActivity extends AppCompatActivity {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM); return; }
         startCamera();
     }
-    /**
-     * Answers the camera's request only, and looks the camera permission up by name in the answer:
-     * an answer to some other request is not this screen's business, and a grant for a different
-     * permission is not a camera grant.
-     */
-    @Override public void onRequestPermissionsResult(int rc, String[] permissions, int[] granted) {
-        super.onRequestPermissionsResult(rc, permissions, granted);
-        if (rc != REQ_CAM) return;
-        for (int i = 0; i < permissions.length; i++) {
-            if (!Manifest.permission.CAMERA.equals(permissions[i])) continue;
-            if (i < granted.length && granted[i] == PackageManager.PERMISSION_GRANTED) { startCamera(); return; }
-            break;
-        }
-        status("Camera permission denied. Manual +/- and the number picker still work.");
+    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+        super.onRequestPermissionsResult(rc, p, g);
+        if (rc == REQ_CAM && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) startCamera();
+        else status("Camera permission denied. Manual +/- and the number picker still work.");
     }
     private void startCamera() {
         btnCam.setEnabled(false);
-        final String model = MODEL;
+        final String model = "yolov8n-pose.onnx";
         status("Loading model...");
         worker.execute(() -> {
             try {

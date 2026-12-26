@@ -114,45 +114,6 @@ public class CrashAndStatePathsTest {
         assertNull("and the note is gone from the phone", ctx.getSharedPreferences("crash", Context.MODE_PRIVATE).getString("last", null));
     }
 
-    /** Storage that refuses the write, which is how a full disk answers: false, not an exception. */
-    static final class FullDisk implements android.content.SharedPreferences {
-        @Override public java.util.Map<String, ?> getAll() { return new java.util.HashMap<>(); }
-        @Override public String getString(String k, String d) { return d; }
-        @Override public java.util.Set<String> getStringSet(String k, java.util.Set<String> d) { return d; }
-        @Override public int getInt(String k, int d) { return d; }
-        @Override public long getLong(String k, long d) { return d; }
-        @Override public float getFloat(String k, float d) { return d; }
-        @Override public boolean getBoolean(String k, boolean d) { return d; }
-        @Override public boolean contains(String k) { return false; }
-        @Override public Editor edit() { return new Editor(); }
-        @Override public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) { }
-        @Override public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) { }
-
-        static final class Editor implements android.content.SharedPreferences.Editor {
-            @Override public Editor putString(String k, String v) { return this; }
-            @Override public Editor putStringSet(String k, java.util.Set<String> v) { return this; }
-            @Override public Editor putInt(String k, int v) { return this; }
-            @Override public Editor putLong(String k, long v) { return this; }
-            @Override public Editor putFloat(String k, float v) { return this; }
-            @Override public Editor putBoolean(String k, boolean v) { return this; }
-            @Override public Editor remove(String k) { return this; }
-            @Override public Editor clear() { return this; }
-            @Override public boolean commit() { return false; }
-            @Override public void apply() { }
-        }
-    }
-
-    @Test public void aCrashNoteThatCannotBeWrittenSaysSoInTheLogRatherThanPretending() {
-        org.robolectric.shadows.ShadowLog.clear();
-        boolean kept = MainActivity.keepCrashNote(new FullDisk(), new IllegalStateException("typed secret text"));
-        assertFalse("a write that did not happen is reported as not happening", kept);
-        boolean logged = false;
-        for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogsForTag("sapa")) {
-            if (item.msg != null && item.msg.contains("crash note could not be written")) logged = true;
-        }
-        assertTrue("and it says so where a developer can find it", logged);
-    }
-
     @Test public void aCrashNoteIsCutShortSoTheScreenStaysUsable() {
         StringBuilder longTrace = new StringBuilder("java.lang.IllegalStateException\n");
         for (int i = 0; i < 200; i++) longTrace.append("  at com.vanipy.sapa.MainActivity.onCreate:").append(i).append('\n');

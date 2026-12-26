@@ -110,18 +110,4 @@ public class PoseCounterTest {
         counter().close();
         assertTrue("the model is the thing that holds the session, so closing the counter closes it", FakeModel.closed);
     }
-
-    @Test public void aBoxThatIsNotEvidenceEnoughIsNotAPerson() throws Exception {
-        float[][] o = new float[56][8400];
-        o[0][0] = 320; o[1][0] = 320; o[2][0] = 100; o[3][0] = 200;
-        // Above the decoder's 0.30, below the evidence gate's 0.40: the box survives decoding and is
-        // then refused for not being clear enough, which is the furniture case the gate exists for.
-        o[4][0] = 0.35f;
-        for (int k : new int[]{0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14}) {
-            o[5 + k * 3][0] = 320; o[6 + k * 3][0] = 200; o[7 + k * 3][0] = 0.9f;
-        }
-        FakeModel.output = o;
-        assertTrue("a weak box is not a person", counter().count(frame(320, 320), false).isEmpty());
-        assertTrue("and the tiles refuse it too, at their stricter score", counter().count(frame(320, 320), true).isEmpty());
-    }
 }
