@@ -16,7 +16,13 @@ android {
     }
     androidResources { noCompress 'onnx' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
-    buildTypes { release { minifyEnabled false } }
+    buildTypes {
+        release { minifyEnabled false }
+        // Instrumented runs are where the ONNX Runtime calls and the Android Keystore run, and the
+        // gate counts both. Without this the device report is empty and those lines would be
+        // measured by nothing.
+        debug { testCoverageEnabled true }
+    }
     testOptions {
         unitTests {
             includeAndroidResources = true
