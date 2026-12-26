@@ -283,7 +283,10 @@ public class MainActivity extends AppCompatActivity {
     private void confirmSend(final Bitmap src) {
         final int[] t = JevImage.targetSize(src.getWidth(), src.getHeight());
         if (t == null) { tvPhoto.setText("That photo's shape is outside Jev's image limits. Nothing was sent."); return; }
-        final Bitmap out = (t[0] == src.getWidth() && t[1] == src.getHeight()) ? src : Bitmap.createScaledBitmap(src, t[0], t[1], true);
+        // One comparison of the two sizes as a pair: both sides have to agree before the picture is
+        // sent as it is, and the scaling rules either keep both or change both.
+        final Bitmap out = java.util.Arrays.equals(t, new int[]{src.getWidth(), src.getHeight()})
+                ? src : Bitmap.createScaledBitmap(src, t[0], t[1], true);
         cmpYoloPeople = -1; cmpYoloHands = -1; tvPhoto.setText("Counting on this phone first (nothing sent)...");
         worker.execute(() -> {
             String yolo;

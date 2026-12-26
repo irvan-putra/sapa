@@ -188,6 +188,10 @@ public class ScreenBranchPathsTest {
                 Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888), 0));
         idle(5);
         assertTrue("the picture is frozen now", (Boolean) get(a, "frozen"));
+        // a second frame, this time refused at the top because the picture is frozen
+        analyse.invoke(a, new CameraAndAnalysePathsTest.FakeImage(
+                Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888), 0));
+        idle(5);
         assertNull("and the frame that arrived after the freeze is not kept", get(a, "lastFrame"));
     }
 
