@@ -46,9 +46,16 @@ jobs:
       # writes the report from that same run.
       - name: Unit tests with coverage
         run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
-      - name: Where the execution data landed
+      - name: Where the execution data landed, and what each report says
         if: always()
-        run: find . -name '*.exec' -printf '%p %s\n' | sort
+        run: |
+          find . -name '*.exec' -printf '%p %s\n' | sort
+          gradle --no-daemon :app:jacocoTestReport || true
+          for f in app/build/reports/coverage/test/debug/report.xml app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            python3 tools/report-counters.py "$f"
+          done
       - name: Upload the unit-test report
         uses: actions/upload-artifact@v4
         with:
