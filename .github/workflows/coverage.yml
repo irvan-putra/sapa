@@ -50,7 +50,7 @@ jobs:
         run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
       - name: The JaCoCo report, whatever the tests did
         if: always()
-        run: gradle --no-daemon :app:jacocoTestReport
+        run: gradle --no-daemon :app:jacocoTestReport -x testDebugUnitTest
       - name: Where the execution data landed, and what each report says
         if: always()
         run: |
