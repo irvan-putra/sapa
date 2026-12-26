@@ -51,3 +51,5 @@ v0.5.5: DIAGNOSTIC build, not a proven fix. The API-key entry field moved from t
 ---
 
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
+
+- [#2 Measure JVM coverage, then gate it at 100% with no exclusions](https://github.com/irvan-putra/sapa/issues/2)
