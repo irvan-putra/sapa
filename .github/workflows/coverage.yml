@@ -1,7 +1,7 @@
 name: coverage
 
 # The coverage gate: the unit tests and the device tests run side by side, their two JaCoCo reports
-# are merged into one, and tools/coverage-ratchet.py requires 100 on all four measures over
+# are merged into one, and tools/coverage-gate.py requires 100 on all four measures over
 # everything this repository writes - tests included - and prints the product figure beside the
 # total. Deploys wait on this workflow rather than running beside it.
 #
@@ -180,7 +180,7 @@ jobs:
             --device device-coverage/report.xml \
             --out build/coverage-merged.xml
       - name: Coverage gate
-        run: python3 tools/coverage-ratchet.py --report build/coverage-merged.xml
+        run: python3 tools/coverage-gate.py --report build/coverage-merged.xml
       - name: Record this run's coverage in the repository
         # The history lives where the work does: each repository with a gate writes its own
         # point in its own run, and patuh reads those public files. One point per run, keyed on
