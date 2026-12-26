@@ -62,6 +62,14 @@ dependencies {
 
 jacoco { toolVersion = '0.8.12' }
 
+// Two writers to one execution file is why the report was empty. With coverage on the debug build,
+// AGP instruments the app's classes offline and the report is built from that data, but the Gradle
+// jacoco plugin also attached its own agent to the unit-test JVM and dumped to the same file at
+// exit. The dump that survived held 3,400 classes and every one of them was a library or a test:
+// not one com.vanipy.sapa production class. The offline instrumentation is the one the report can
+// read, so the online agent is switched off here.
+tasks.withType(Test).configureEach { jacoco.enabled = false }
+
 def appClasses = files(
     fileTree(dir: layout.buildDirectory.dir('intermediates/javac/debug/compileDebugJavaWithJavac/classes'),
         include: ['com/vanipy/sapa/**'], exclude: ['**/R.class', '**/R$*.class', '**/BuildConfig.class']),

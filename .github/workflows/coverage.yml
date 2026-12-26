@@ -51,6 +51,24 @@ jobs:
         run: |
           find . -name '*.exec' -printf '%p %s\n' | sort
           for e in $(find . -name '*.exec'); do echo "== $e"; python3 tools/exec-counters.py "$e"; done
+          echo "== is the app's bytecode instrumented for offline coverage?"
+          python3 - <<'INNER'
+          import glob, zipfile, os
+          found = 0
+          for jar in glob.glob('app/build/**/*.jar', recursive=True):
+              try:
+                  with zipfile.ZipFile(jar) as z:
+                      for n in z.namelist():
+                          if n.startswith('com/vanipy/sapa/') and n.endswith('.class') and '$' not in n:
+                              data = z.read(n)
+                              if b'$jacocoData' in data or b'$jacocoInit' in data:
+                                  print(f'offline-instrumented: {jar} :: {n}')
+                                  found += 1
+                              break
+              except Exception as exc:
+                  print('skip', jar, exc)
+          print(f'instrumented app classes seen in jars: {found}')
+          INNER
           gradle --no-daemon :app:jacocoTestReport || true
           for f in app/build/reports/coverage/test/debug/report.xml app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml; do
             [ -f "$f" ] || continue
