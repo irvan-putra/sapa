@@ -213,8 +213,9 @@ public class CrashAndStatePathsTest {
 
     @Test public void aPhotoWhoseOrientationCannotBeReadIsSentUnturned() {
         NoCamera a = launch();
-        assertEquals(0, a.rotationOf(android.net.Uri.fromFile(
-                new java.io.File("/no/such/photo.jpg"))));
+        java.io.File gone = new java.io.File(a.getCacheDir(), "no-such-photo.jpg");
+        assertFalse("the photo has to be missing for this to say anything", gone.exists());
+        assertEquals(0, a.rotationOf(android.net.Uri.fromFile(gone)));
     }
 
     @Test public void aRuntimeThatCannotLoadLeavesTheSentenceWhole() {
