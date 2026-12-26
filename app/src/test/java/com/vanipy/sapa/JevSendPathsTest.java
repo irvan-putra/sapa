@@ -61,11 +61,11 @@ public class JevSendPathsTest {
         }
     }
 
-    private static final String PHOTO_REPLY = "{\"answers\":{"
+    static final String PHOTO_REPLY = "{\"answers\":{"
             + "\"people_count\":{\"choice\":\"n5\",\"probabilities\":{\"n5\":0.70}},"
             + "\"raised_hand_count\":{\"choice\":\"n2\",\"probabilities\":{\"n2\":0.60}}}}";
 
-    private static final String ROUND_REPLY = "{\"answers\":{"
+    static final String ROUND_REPLY = "{\"answers\":{"
             + "\"audience_reaction\":{\"choice\":\"strong\",\"probabilities\":{\"strong\":0.90},\"confidence\":0.80},"
             + "\"follow_up_worth_it\":{\"noul\":0.20}}}";
 

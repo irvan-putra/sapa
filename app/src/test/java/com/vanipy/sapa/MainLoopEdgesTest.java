@@ -109,15 +109,36 @@ public class MainLoopEdgesTest {
                 allText(a.getWindow().getDecorView()).contains("Camera permission denied. Manual +/- and the number picker still work."));
     }
 
-    @Test public void aPermissionAnswerForAnotherRequestLandsOnTheSameLine() {
-        // Pins what ships: the guard asks for the camera's request code and a grant, and every other
-        // answer - a different request code included - falls to the "denied" line. The app asks for
-        // nothing but the camera today, so this cannot happen in practice; the quirk is reported.
+    @Test public void aPermissionAnswerForAnotherRequestIsNotTheCamerasBusiness() {
         NoCamera a = launch();
-        a.onRequestPermissionsResult(9, new String[0], new int[0]);
+        a.onRequestPermissionsResult(9, new String[]{Manifest.permission.RECORD_AUDIO},
+                new int[]{PackageManager.PERMISSION_DENIED});
         idle(5);
-        assertTrue("the same line is what answers it: " + allText(a.getWindow().getDecorView()),
+        assertTrue("nothing is said about the camera: " + allText(a.getWindow().getDecorView()),
+                allText(a.getWindow().getDecorView()).contains("Camera is off."));
+        assertFalse("and it is not called a camera refusal",
                 allText(a.getWindow().getDecorView()).contains("Camera permission denied"));
+    }
+
+    @Test public void aGrantForAnotherPermissionIsNotACameraGrant() {
+        NoCamera a = launch();
+        a.onRequestPermissionsResult(7, new String[]{Manifest.permission.RECORD_AUDIO},
+                new int[]{PackageManager.PERMISSION_GRANTED});
+        idle(5);
+        assertTrue("the camera is still refused: " + allText(a.getWindow().getDecorView()),
+                allText(a.getWindow().getDecorView()).contains("Camera permission denied"));
+    }
+
+    @Test public void theCameraGrantIsFoundWhereverItSitsInTheAnswer() {
+        NoCamera a = launch();
+        a.onRequestPermissionsResult(7,
+                new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA},
+                new int[]{PackageManager.PERMISSION_DENIED, PackageManager.PERMISSION_GRANTED});
+        idle(60);
+        String text = allText(a.getWindow().getDecorView());
+        assertFalse("the camera was granted, so it is not refused: " + text, text.contains("Camera permission denied"));
+        assertTrue("and the camera is what happens next: " + text,
+                text.contains("Loading model") || text.contains("Camera error") || text.contains("Loading model..."));
     }
 
     @Test public void aScanThatFailsIsReportedRatherThanSwallowed() throws Exception {

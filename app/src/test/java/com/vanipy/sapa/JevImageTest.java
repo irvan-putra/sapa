@@ -37,8 +37,18 @@ public class JevImageTest {
 
     @Test public void aShapeThatCannotFitBothLimitsIsRefused() {
         assertNull(JevImage.targetSize(4000, 100));
+        assertNull(JevImage.targetSize(100, 4000));
         assertNull(JevImage.targetSize(0, 100));
         assertNull(JevImage.targetSize(100, -1));
+    }
+
+    @Test public void everyShapeThatFitsIsKeptInsideBothLimits() {
+        for (int[] shape : new int[][]{{800, 600}, {1568, 280}, {280, 1568}, {3000, 3000}, {140, 100}}) {
+            int[] s = JevImage.targetSize(shape[0], shape[1]);
+            assertNotNull("this shape fits: " + shape[0] + "x" + shape[1], s);
+            assertTrue("the longest side stays inside the limit", Math.max(s[0], s[1]) <= JevImage.MAX_SIDE);
+            assertTrue("the shortest side stays at or above it", Math.min(s[0], s[1]) >= JevImage.MIN_SIDE);
+        }
     }
 
     @Test public void theRequestNamesBothQuestionsAndEveryCount() throws Exception {
