@@ -80,6 +80,41 @@ def read(path, label):
     return root
 
 
+def line_total(root):
+    """Covered lines in a report, whether the counters sit on the report or only on classes."""
+    direct = sum(int(c.get("covered")) for c in root.findall("counter") if c.get("type") == "LINE")
+    if direct:
+        return direct
+    return sum(int(c.get("covered")) for cls in root.iter("class")
+               for c in cls.findall("counter") if c.get("type") == "LINE")
+
+
+def recount(root):
+    """Write the report-level counters the history recorder reads.
+
+    The merged report is built from source files, and JaCoCo's per-line numbers carry
+    everything the recorder needs: a line counts as covered when any of its instructions was,
+    and its instructions and branches are summed as they stand. The inputs do not always carry
+    report-level counters either, which is why this is computed rather than copied.
+    """
+    totals = {"INSTRUCTION": [0, 0], "BRANCH": [0, 0], "LINE": [0, 0]}
+    for line in root.iter("line"):
+        mi, ci = int(line.get("mi", 0)), int(line.get("ci", 0))
+        mb, cb = int(line.get("mb", 0)), int(line.get("cb", 0))
+        totals["INSTRUCTION"][0] += mi
+        totals["INSTRUCTION"][1] += ci
+        totals["BRANCH"][0] += mb
+        totals["BRANCH"][1] += cb
+        if ci > 0:
+            totals["LINE"][1] += 1
+        elif mi > 0:
+            totals["LINE"][0] += 1
+    for existing in root.findall("counter"):
+        root.remove(existing)
+    for kind, (missed, covered) in totals.items():
+        ET.SubElement(root, "counter", {"type": kind, "missed": str(missed), "covered": str(covered)})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--unit", required=True, help="the JVM unit-test JaCoCo report")
@@ -94,7 +129,7 @@ def main():
     # the debug build, a plain unit-test task produced a report where every line was missed, and the
     # job stayed green because an empty report is not an error. Refuse it here instead.
     for label, root in (("unit-test", unit), ("device", device)):
-        covered = sum(int(c.get("covered")) for c in root.findall("counter") if c.get("type") == "LINE")
+        covered = line_total(root)
         if covered == 0:
             sys.exit(
                 f"merge-coverage: the {label} report records no covered line at all, so that run "
@@ -106,6 +141,7 @@ def main():
     merge_packages(merged, device)
     add_counters(merged, unit)
     add_counters(merged, device)
+    recount(merged)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     ET.ElementTree(merged).write(args.out, encoding="utf-8", xml_declaration=True)

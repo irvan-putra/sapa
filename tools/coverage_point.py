@@ -42,7 +42,9 @@ def parse_jacoco(xml):
     out = {}
     for kind, name in (("INSTRUCTION", "statements"), ("BRANCH", "branches"),
                        ("METHOD", "functions"), ("LINE", "lines")):
-        found = re.findall(r'<counter type="%s" missed="(\d+)" covered="(\d+)"/>' % kind, xml)
+        # ElementTree writes `<counter ... />` with a space before the slash, so a pattern that
+        # insists on `"/>` reads a merged report as having no counters at all.
+        found = re.findall(r'<counter type="%s" missed="(\d+)" covered="(\d+)"\s*/>' % kind, xml)
         if not found:
             continue
         missed, covered = int(found[-1][0]), int(found[-1][1])
