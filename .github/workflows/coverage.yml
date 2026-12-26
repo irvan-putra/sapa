@@ -45,7 +45,7 @@ jobs:
       # missed (run 51948065187: 0 of 605 lines covered). This task runs the tests with the agent and
       # writes the report from that same run.
       - name: Unit tests with coverage
-        run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
+        run: gradle --no-daemon :app:createDebugUnitTestCoverageReport :app:jacocoTestReport
       - name: Where the execution data landed, and what each report says
         if: always()
         run: |
@@ -96,13 +96,19 @@ jobs:
             echo "== $f"
             python3 tools/report-counters.py "$f"
           done
+      # The repository's own report, which reads the offline runtime's data as well as the
+      # agent's, and is built from the uninstrumented classes the app's line numbers belong to.
+      - name: Collect the unit-test report
+        if: always()
+        run: |
+          mkdir -p unit-coverage
+          cp app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml unit-coverage/report.xml
+          for f in $(find app/build -name '*.exec'); do cp "$f" "unit-coverage/$(basename "$f")"; done
       - name: Upload the unit-test report
         uses: actions/upload-artifact@v4
         with:
           name: coverage-unit
-          path: |
-            app/build/reports/coverage/test/debug/report.xml
-            app/build/outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec
+          path: unit-coverage/
           if-no-files-found: error
           retention-days: 7
 

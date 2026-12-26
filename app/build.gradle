@@ -77,6 +77,33 @@ tasks.register('jacocoTestReport', JacocoReport) {
         'outputs/unit_test_code_coverage/debugUnitTest/**/*.exec',
         'jacoco/testDebugUnitTest.exec',
         'jacoco-parts/*.exec',
+        'jacoco-offline/*.exec',
     ]))
     reports { xml.required = true; html.required = true; csv.required = true }
+}
+
+// AGP hands the unit-test runtime an offline-instrumented copy of the app's classes and tells
+// that runtime to write nothing: its generated jacoco-agent.properties says `output=none`. So
+// every probe the tests hit was counted and thrown away, and the report showed 606 lines with
+// zero covered while the tests exercised the code. This writes a properties file that points
+// the same runtime at a file of its own and puts it first on the test classpath, which is where
+// JaCoCo's offline runtime looks for it.
+//
+// This changes how this module is built for tests: one extra classpath entry and one extra
+// output file, no new dependency, plugin or version.
+def jacocoOfflineConfig = layout.buildDirectory.dir('jacoco-offline-config')
+def jacocoOfflineData = layout.buildDirectory.dir('jacoco-offline')
+def writeJacocoOfflineConfig = tasks.register('writeJacocoOfflineConfig') {
+    def configDir = jacocoOfflineConfig
+    def dataDir = jacocoOfflineData
+    outputs.dir(configDir)
+    doLast {
+        def props = configDir.get().file('jacoco-agent.properties').asFile
+        props.parentFile.mkdirs()
+        props.text = "output=file\ndestfile=${dataDir.get().file('unit.exec').asFile.absolutePath}\nappend=true\n"
+    }
+}
+tasks.withType(Test).configureEach {
+    dependsOn writeJacocoOfflineConfig
+    classpath = files(jacocoOfflineConfig) + classpath
 }
