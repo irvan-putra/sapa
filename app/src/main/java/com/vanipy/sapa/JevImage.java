@@ -23,7 +23,10 @@ final class JevImage {
         if (longest > MAX_SIDE) k = (double) MAX_SIDE / longest;
         if (shortest * k < MIN_SIDE) k = (double) MIN_SIDE / shortest;
         int nw = (int) Math.round(w * k), nh = (int) Math.round(h * k);
-        if (Math.max(nw, nh) > MAX_SIDE || Math.min(nw, nh) < MIN_SIDE) return null;
+        // Only the longest side can still be wrong: k is either 1 (both sides already fit), the
+        // longest side's limit, or the shortest side's, and the last of those leaves the short side
+        // at exactly MIN_SIDE. A shape that cannot hold both comes back over MAX_SIDE here.
+        if (Math.max(nw, nh) > MAX_SIDE) return null;
         return new int[] { nw, nh };
     }
 
