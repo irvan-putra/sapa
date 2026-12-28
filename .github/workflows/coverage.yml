@@ -1,9 +1,11 @@
 name: coverage
 
-# The coverage gate: the unit tests and the device tests run side by side, their two JaCoCo reports
-# are merged into one, and tools/coverage-gate.py requires 100 on all four measures over
-# everything this repository writes - tests included - and prints the product figure beside the
-# total. Deploys wait on this workflow rather than running beside it.
+# The two runs that measure: the unit tests and the device tests, side by side, each keeping its
+# JaCoCo report. The merge and the gate are their own workflow (coverage-gate.yml), because the
+# site deploy waits on this one and coverage is not a deploy blocker (Irvan, 28 December 2026:
+# "okay 1 and make sure we have similar setup for all repod"). This workflow is what the deploy
+# waits on: if the tests cannot run, the deploy does not happen. A figure below 100 fails the gate
+# workflow and shows as red there.
 #
 # Two runs, because two places cannot be measured in one: the JVM tests reach the counting logic and
 # the Android framework through Robolectric, while the ONNX Runtime calls and the key vault only run
@@ -160,58 +162,3 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  gate:
-    needs: [unit, device]
-    # The point is recorded here, so this job runs even when a half failed: a gate skipped on red
-    # records nothing, and the red half is the figure that matters most (Irvan, 28 December 2026).
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download the unit-test report
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: coverage-unit
-          path: unit-coverage
-      - name: Download the device report
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: coverage-device
-          path: device-coverage
-      # The merge is what the gate reads, so it is checked here, where it runs: a line the unit
-      # tests cover and the device run never reaches is one covered line, and a merge that adds the
-      # two runs together counts it as covered and missed at once. That shipped once; this fails if
-      # it comes back.
-      - name: The merge itself, checked
-        run: python3 tools/test-merge-coverage.py
-      - name: Merge the two reports
-        run: |
-          python3 tools/merge-coverage.py \
-            --unit unit-coverage/report.xml \
-            --device device-coverage/report.xml \
-            --out build/coverage-merged.xml
-      - name: Coverage gate
-        if: always()
-        run: python3 tools/coverage-gate.py --report build/coverage-merged.xml
-      - name: Record this run's coverage in the repository
-        # The history lives where the work does: each repository with a gate writes its own
-        # point in its own run, and patuh reads those public files. One point per run, keyed on
-        # the run id, so a re-run cannot duplicate it. always(): a repository below its gate is
-        # the one whose history matters most. Not on pull_request: a PR head is a merge commit
-        # in a detached checkout, so there is nothing to push to.
-        if: always() && github.event_name != 'pull_request'
-        run: |
-          test -f build/coverage-merged.xml || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
-          mkdir -p coverage-point
-          python3 tools/coverage_point.py --jacoco build/coverage-merged.xml --history coverage-point/point.json
-      - name: Upload this run's point for the recorder
-        if: always() && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-point
-          path: coverage-point/point.json
-          if-no-files-found: ignore
-          retention-days: 7
