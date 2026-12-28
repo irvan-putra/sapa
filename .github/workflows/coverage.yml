@@ -110,6 +110,10 @@ jobs:
           cp app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml unit-coverage/report.xml
           for f in $(find app/build -name '*.exec'); do cp "$f" "unit-coverage/$(basename "$f")"; done
       - name: Upload the unit-test report
+        # always(): the unit report is half the merged figure, and a red unit run is the one whose
+        # numbers matter most. Without this the gate below merges one half and records a figure
+        # that is not the run's (Irvan, 28 December 2026).
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage-unit
@@ -158,17 +162,22 @@ jobs:
 
   gate:
     needs: [unit, device]
+    # The point is recorded here, so this job runs even when a half failed: a gate skipped on red
+    # records nothing, and the red half is the figure that matters most (Irvan, 28 December 2026).
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Download the unit-test report
         uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: coverage-unit
           path: unit-coverage
       - name: Download the device report
         uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: coverage-device
           path: device-coverage
