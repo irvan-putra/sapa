@@ -48,6 +48,19 @@ jobs:
       # writes the report from that same run.
       # The tests, then the report, then the gate, each judging what it found: the report used to
       # ride in the same Gradle invocation as the tests, so a red suite produced none.
+      - name: Keep the unit test report
+        # always(): a failing test is the one whose report matters, and an upload
+        # that only runs when everything passed keeps nothing on the run that
+        # needs it. 2026-12-29: a ConvertPanelTest failure in tengok left no XML,
+        # so the assertion's own message was never captured (same shape as
+        # bidik's unit-check).
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+          retention-days: 7
       - name: Unit tests with coverage
         run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
       - name: The JaCoCo report, whatever the tests did
