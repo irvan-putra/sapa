@@ -52,8 +52,8 @@ v0.5.5: DIAGNOSTIC build, not a proven fix. The API-key entry field moved from t
 
 Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
 
-- [Bombadil: property-based browser check of the web page](https://github.com/irvan-putra/sapa/issues/5)
 
 - [#1 Live-round pill](https://github.com/irvan-putra/sapa/issues/1)
 - [#2 Measure JVM coverage, then gate it at 100% with no exclusions](https://github.com/irvan-putra/sapa/issues/2)
 - [#4 Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/sapa/issues/4)
+- [Bombadil: property-based browser check of the web page](https://github.com/irvan-putra/sapa/issues/5)
