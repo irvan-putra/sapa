@@ -48,6 +48,8 @@ jobs:
       # writes the report from that same run.
       # The tests, then the report, then the gate, each judging what it found: the report used to
       # ride in the same Gradle invocation as the tests, so a red suite produced none.
+      - name: Unit tests with coverage
+        run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
       - name: Keep the unit test report
         # always(): a failing test is the one whose report matters, and an upload
         # that only runs when everything passed keeps nothing on the run that
@@ -61,8 +63,6 @@ jobs:
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
           retention-days: 7
-      - name: Unit tests with coverage
-        run: gradle --no-daemon :app:createDebugUnitTestCoverageReport
       - name: The JaCoCo report, whatever the tests did
         if: always()
         run: gradle --no-daemon :app:jacocoTestReport -x testDebugUnitTest
